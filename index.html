@@ -13,13 +13,16 @@
     .hdr { text-align:center; border-bottom:1px solid #30363d; padding-bottom:12px; margin-bottom:16px; }
     .hdr h1 { margin:0; font-size:1.35rem; letter-spacing:0.5px; }
     .badge { display:inline-block; margin-top:6px; padding:4px 10px; border-radius:999px; font-size:0.78rem; font-weight:700; background:#27272a; color:var(--gold); }
-    .grid { display:grid; gap:12px; margin-bottom:16px; }
+    .grid { display:grid; gap:12px; margin-bottom:14px; }
     button.mode { width:100%; padding:16px; border:none; border-radius:12px; font-size:1.05rem; font-weight:700; color:#fff; cursor:pointer; text-align:left; display:flex; justify-content:space-between; align-items:center; }
     .morning { background:linear-gradient(135deg,#b91c1c,#7f1d1d); }
     .midday  { background:linear-gradient(135deg,#b45309,#78350f); }
     .home    { background:linear-gradient(135deg,#1d4ed8,#1e3a8a); }
     button:disabled { opacity:0.45; cursor:not-allowed; }
     .card { background:var(--card); border:1px solid #30363d; border-radius:12px; padding:14px; margin-bottom:14px; }
+    .sfx-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
+    .sfx-row label { display:block; font-size:0.75rem; color:var(--muted); margin-bottom:4px; }
+    .sfx-row input { width:100%; padding:8px 10px; border-radius:8px; border:1px solid #30363d; background:#0d1117; color:var(--text); font-size:0.9rem; }
     .status { font-size:0.9rem; color:var(--gold); min-height:22px; }
     audio { width:100%; margin-top:10px; }
     .actions-row { display:flex; gap:10px; margin-top:10px; }
@@ -31,7 +34,7 @@
 <body>
   <div class="hdr">
     <h1>77.7 THE BULLER BROADCAST</h1>
-    <div class="badge" id="defconBadge">V2.2 STUDIO • READY</div>
+    <div class="badge" id="defconBadge">V2.3.1 STUDIO • EXPRESSIVE</div>
   </div>
 
   <div class="grid">
@@ -50,6 +53,23 @@
   </div>
 
   <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong style="font-size:0.88rem">New Special SFX Budget (Per Episode)</strong>
+      <span class="small">Blank = Sheet default</span>
+    </div>
+    <div class="sfx-row">
+      <div>
+        <label for="sfxCount">Max New SFX Count</label>
+        <input id="sfxCount" type="number" min="0" max="20" placeholder="Sheet default (4)" onchange="saveSfxPrefs()" />
+      </div>
+      <div>
+        <label for="sfxSecs">Max New Seconds</label>
+        <input id="sfxSecs" type="number" min="0" max="90" step="1" placeholder="Sheet default (16s)" onchange="saveSfxPrefs()" />
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
     <div class="status" id="statusText">Tap any mode — you can lock your phone immediately after tapping.</div>
     <audio id="player" controls playsinline></audio>
     <div class="actions-row">
@@ -64,11 +84,33 @@
   </div>
 
 <script>
-// === PASTE YOUR APPS SCRIPT WEB APP URL BELOW ===
+// === LIVE APPS SCRIPT WEB APP URL ===
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwpUgFwu5_sFsqIoLkhXcsq7QIEJBXGgD9xRjDvNttO0xvfmYkM4d5NTHUG4nDn1HvE/exec';
 
 let currentBlobUrl = null;
 let currentEpisodeTitle = '77.7_Buller_Broadcast';
+
+// Restore saved phone SFX overrides (blank = follow Show Settings tab)
+(function loadSfxPrefs() {
+  const c = localStorage.getItem('BULLER_SFX_COUNT');
+  const s = localStorage.getItem('BULLER_SFX_SECS');
+  if (c !== null) document.getElementById('sfxCount').value = c;
+  if (s !== null) document.getElementById('sfxSecs').value = s;
+})();
+
+function saveSfxPrefs() {
+  localStorage.setItem('BULLER_SFX_COUNT', document.getElementById('sfxCount').value.trim());
+  localStorage.setItem('BULLER_SFX_SECS', document.getElementById('sfxSecs').value.trim());
+}
+
+function getSfxOverrides() {
+  const c = document.getElementById('sfxCount').value.trim();
+  const s = document.getElementById('sfxSecs').value.trim();
+  const out = {};
+  if (c !== '') out.maxNewSfxCount = Number(c);
+  if (s !== '') out.maxNewSfxSeconds = Number(s);
+  return Object.keys(out).length ? out : null;
+}
 
 function getSecret() {
   let s = localStorage.getItem('BULLER_SECRET');
@@ -98,7 +140,6 @@ async function apiPost(payload) {
   return data;
 }
 
-/** Clean warm 44.1 kHz hold loop so Android keeps lock-screen playback alive */
 function createHoldLoopBlobUrl() {
   const sr = 44100, secs = 4, len = sr * secs;
   const buf = new Float32Array(len);
@@ -139,7 +180,6 @@ async function launchBroadcast(mode) {
   document.getElementById('dlBtn').disabled = true;
 
   try {
-    // 1. Anchor Android media session immediately so phone can be locked right away
     player.loop = true;
     player.src = createHoldLoopBlobUrl();
     await player.play().catch(() => {});
@@ -151,9 +191,9 @@ async function launchBroadcast(mode) {
       gps = await getGpsOptional();
     }
 
-    // 2. Generate live script
-    setStatus('Scanning desks & writing broadcast script...');
-    const ep = await apiPost({ action: 'generateScript', mode, gps });
+    // 1. Generate expressive script + custom per-episode special SFX plan
+    setStatus('Scanning desks, directing cast & designing custom episode SFX...');
+    const ep = await apiPost({ action: 'generateScript', mode, gps, sfxOverrides: getSfxOverrides() });
 
     currentEpisodeTitle = ep.episodeTitle || '77.7 The Buller Broadcast';
     document.getElementById('defconBadge').textContent = ep.defcon?.level || 'BROADCAST LIVE';
@@ -167,29 +207,39 @@ async function launchBroadcast(mode) {
     });
     document.getElementById('actionsCard').style.display = (ep.followUpActions?.length) ? 'block' : 'none';
 
-    // 3. Fetch Intro/Outro Music + ElevenLabs SFX
-    const introFile = ep.intro_music || '18_intro_theme_music.mp3';
-    const outroFile = ep.outro_music || '19_outro_theme_music.mp3';
+    // 2. Fetch permanent music/SFX + generate bespoke episode special SFX within cap
+    const introFile = ep.introMusic || '18_intro_theme_music.mp3';
+    const outroFile = ep.outroMusic || '19_outro_theme_music.mp3';
     const neededSfx = [introFile, outroFile];
     ep.lines.forEach(l => {
       if (l.sfx_before) neededSfx.push(l.sfx_before);
       if (l.sfx_after) neededSfx.push(l.sfx_after);
     });
-    setStatus('Loading studio music & ElevenLabs SFX...');
-    const sfxResp = await apiPost({ action: 'getSfxMap', filenames: neededSfx });
 
-    // 4. Synthesize studio voices in batches of 5
+    const customCount = (ep.customEpisodeSfx || []).length;
+    setStatus(customCount
+      ? `Generating ${customCount} new special SFX & loading studio music...`
+      : 'Loading studio music & ElevenLabs SFX...');
+
+    const sfxResp = await apiPost({
+      action: 'getSfxMap',
+      filenames: neededSfx,
+      customSpecs: ep.customEpisodeSfx || [],
+      sfxBudget: ep.sfxBudget || null
+    });
+
+    // 3. Synthesize expressive Gemini 3.8 studio voices in batches of 5
     const voiceClips = [];
     const batchSize = 5;
     for (let i = 0; i < ep.lines.length; i += batchSize) {
-      setStatus(`Synthesizing studio voices (${Math.min(i + batchSize, ep.lines.length)} / ${ep.lines.length})...`);
+      setStatus(`Recording expressive studio cast (${Math.min(i + batchSize, ep.lines.length)} / ${ep.lines.length})...`);
       const batch = ep.lines.slice(i, i + batchSize);
       const res = await apiPost({ action: 'ttsBatch', lines: batch });
       voiceClips.push(...res.clips);
     }
 
-    // 5. 44.1 kHz Studio Broadcast Mastering + Music Ducking + Clean Hot-Mics
-    setStatus('Mastering 44.1 kHz studio broadcast mix...');
+    // 4. 44.1 kHz Studio Mastering + Music Ducking + Clean Distant Hot-Mics + Overlap
+    setStatus('Mastering 44.1 kHz broadcast mix...');
     const mixedBlob = await masterEpisodeWav(ep.lines, voiceClips, sfxResp.sfx || {}, introFile, outroFile);
 
     if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
@@ -200,8 +250,11 @@ async function launchBroadcast(mode) {
     setupMediaSession(currentEpisodeTitle, '77.7 The Buller Broadcast • Doomsday Dave');
     await player.play();
 
+    const sfxNote = sfxResp.generatedCustomCount
+      ? ` (+${sfxResp.generatedCustomCount} custom SFX, ${sfxResp.generatedCustomSeconds}s)`
+      : '';
     document.getElementById('dlBtn').disabled = false;
-    setStatus(`Now Playing: ${currentEpisodeTitle}`);
+    setStatus(`Now Playing: ${currentEpisodeTitle}${sfxNote}`);
   } catch (err) {
     player.pause();
     setStatus('Error: ' + err.message);
@@ -217,7 +270,6 @@ async function decodeB64Audio(ctx, base64) {
   return await ctx.decodeAudioData(bytes.buffer.slice(0));
 }
 
-/** Pure clean room impulse (NO static/hiss/buzz — warm interior distance) */
 function createCleanRoomImpulse(ctx, seconds = 0.28) {
   const len = Math.floor(ctx.sampleRate * seconds);
   const impulse = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -226,7 +278,6 @@ function createCleanRoomImpulse(ctx, seconds = 0.28) {
     let last = 0;
     for (let i = 0; i < len; i++) {
       const decay = Math.pow(1 - i / len, 3.6);
-      // One-pole smooth keeps room tail silky with zero high-frequency hiss
       const raw = (Math.random() * 2 - 1) * decay * 0.22;
       last = last * 0.65 + raw * 0.35;
       data[i] = last;
@@ -236,7 +287,7 @@ function createCleanRoomImpulse(ctx, seconds = 0.28) {
 }
 
 async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile) {
-  const sampleRate = 44100; // Full studio CD-quality sample rate
+  const sampleRate = 44100;
   const decodeCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate });
   const sfxBuffers = {};
   for (const [name, obj] of Object.entries(sfxMap)) {
@@ -251,7 +302,6 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
   const introBuf = sfxBuffers[introFile] || null;
   const outroBuf = sfxBuffers[outroFile] || null;
 
-  // Let Intro Theme play 4.2s hook at full volume before Dave speaks over the ducked bed
   const events = [];
   let cursor = introBuf ? Math.min(4.2, introBuf.duration * 0.4) : 0.15;
 
@@ -283,7 +333,7 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
   const offline = new OfflineAudioContext(2, Math.ceil(totalSec * sampleRate), sampleRate);
   const roomIR = createCleanRoomImpulse(offline, 0.28);
 
-  // === MASTER BROADCAST LIMITER / GLUE BUS ===
+  // Master Broadcast Bus
   const masterComp = offline.createDynamicsCompressor();
   masterComp.threshold.value = -10;
   masterComp.knee.value = 10;
@@ -295,7 +345,7 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
   masterOut.gain.value = 1.05;
   masterComp.connect(masterOut).connect(offline.destination);
 
-  // === STUDIO VOICE CHANNEL STRIP (Warmth + Clarity + Broadcast Compression) ===
+  // Studio Voice Channel Strip
   const voiceHPF = offline.createBiquadFilter();
   voiceHPF.type = 'highpass';
   voiceHPF.frequency.value = 85;
@@ -326,7 +376,7 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
   voicePresence.connect(voiceComp);
   voiceComp.connect(voiceMakeup).connect(masterComp);
 
-  // === INTRO THEME MUSIC (Full hook -> Smooth Duck under Dave -> Clean Fade Out) ===
+  // Intro Theme Music (Duck smoothly under Dave's open)
   if (introBuf) {
     const src = offline.createBufferSource();
     src.buffer = introBuf;
@@ -337,7 +387,7 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
     g.gain.setValueAtTime(0.001, 0);
     g.gain.linearRampToValueAtTime(0.80, 0.25);
     g.gain.setValueAtTime(0.80, duckAt);
-    g.gain.linearRampToValueAtTime(0.16, duckAt + 0.9); // Duck smoothly -14dB under Dave
+    g.gain.linearRampToValueAtTime(0.16, duckAt + 0.9);
     if (d > duckAt + 2.5) {
       g.gain.setValueAtTime(0.16, d - 1.8);
       g.gain.linearRampToValueAtTime(0.0001, d);
@@ -348,7 +398,7 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
     src.start(0);
   }
 
-  // === OUTRO THEME MUSIC (Sneak in under sign-off -> Swell full -> Clean Fade Out) ===
+  // Outro Theme Music (Sneak in under sign-off, swell full, resolve cleanly)
   if (outroBuf) {
     const src = offline.createBufferSource();
     src.buffer = outroBuf;
@@ -367,7 +417,6 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
     src.start(outroStart);
   }
 
-  // === SCHEDULE VOICES & SFX ===
   events.forEach(ev => {
     const src = offline.createBufferSource();
     src.buffer = ev.buf;
@@ -397,7 +446,7 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
       convolver.connect(wetGain).connect(masterComp);
     } else if (ev.fx === 'sfx') {
       const g = offline.createGain();
-      g.gain.value = 0.72;
+      g.gain.value = 0.74;
       src.connect(g).connect(masterComp);
     } else {
       src.connect(voiceHPF);
