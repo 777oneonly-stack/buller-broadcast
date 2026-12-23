@@ -34,7 +34,7 @@
 <body>
   <div class="hdr">
     <h1>77.7 THE BULLER BROADCAST</h1>
-    <div class="badge" id="defconBadge">V2.3.1 STUDIO • EXPRESSIVE</div>
+    <div class="badge" id="defconBadge">V2.4 STUDIO • EXPRESSIVE</div>
   </div>
 
   <div class="grid">
@@ -90,7 +90,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwpUgFwu5_sFsqI
 let currentBlobUrl = null;
 let currentEpisodeTitle = '77.7_Buller_Broadcast';
 
-// Restore saved phone SFX overrides (blank = follow Show Settings tab)
 (function loadSfxPrefs() {
   const c = localStorage.getItem('BULLER_SFX_COUNT');
   const s = localStorage.getItem('BULLER_SFX_SECS');
@@ -191,7 +190,6 @@ async function launchBroadcast(mode) {
       gps = await getGpsOptional();
     }
 
-    // 1. Generate expressive script + custom per-episode special SFX plan
     setStatus('Scanning desks, directing cast & designing custom episode SFX...');
     const ep = await apiPost({ action: 'generateScript', mode, gps, sfxOverrides: getSfxOverrides() });
 
@@ -207,7 +205,6 @@ async function launchBroadcast(mode) {
     });
     document.getElementById('actionsCard').style.display = (ep.followUpActions?.length) ? 'block' : 'none';
 
-    // 2. Fetch permanent music/SFX + generate bespoke episode special SFX within cap
     const introFile = ep.introMusic || '18_intro_theme_music.mp3';
     const outroFile = ep.outroMusic || '19_outro_theme_music.mp3';
     const neededSfx = [introFile, outroFile];
@@ -228,7 +225,6 @@ async function launchBroadcast(mode) {
       sfxBudget: ep.sfxBudget || null
     });
 
-    // 3. Synthesize expressive Gemini 3.8 studio voices in batches of 5
     const voiceClips = [];
     const batchSize = 5;
     for (let i = 0; i < ep.lines.length; i += batchSize) {
@@ -238,7 +234,6 @@ async function launchBroadcast(mode) {
       voiceClips.push(...res.clips);
     }
 
-    // 4. 44.1 kHz Studio Mastering + Music Ducking + Clean Distant Hot-Mics + Overlap
     setStatus('Mastering 44.1 kHz broadcast mix...');
     const mixedBlob = await masterEpisodeWav(ep.lines, voiceClips, sfxResp.sfx || {}, introFile, outroFile);
 
@@ -301,6 +296,7 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
 
   const introBuf = sfxBuffers[introFile] || null;
   const outroBuf = sfxBuffers[outroFile] || null;
+  const isDeskTrans = fn => /desk_trans_|desk_transition_bed/i.test(String(fn || ''));
 
   const events = [];
   let cursor = introBuf ? Math.min(4.2, introBuf.duration * 0.4) : 0.15;
@@ -313,16 +309,25 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
     if (overlapSec > 0 && cursor > overlapSec) cursor -= overlapSec;
 
     if (line.sfx_before && sfxBuffers[line.sfx_before] && line.sfx_before !== introFile && line.sfx_before !== outroFile) {
-      events.push({ buf: sfxBuffers[line.sfx_before], start: cursor, fx: 'sfx' });
-      cursor += sfxBuffers[line.sfx_before].duration * 0.85;
+      const sBuf = sfxBuffers[line.sfx_before];
+      if (isDeskTrans(line.sfx_before)) {
+        // Quick, subtle desk-entry transition: capped at 1.25s, soft gain, tight voice entry over tail
+        const dur = Math.min(1.25, sBuf.duration);
+        events.push({ buf: sBuf, start: cursor, fx: 'desk_transition', maxDur: dur });
+        cursor += dur * 0.72;
+      } else {
+        events.push({ buf: sBuf, start: cursor, fx: 'sfx' });
+        cursor += sBuf.duration * 0.85;
+      }
     }
 
     events.push({ buf: vBuf, start: cursor, fx: line.audio_fx || 'studio_clean' });
-    cursor += vBuf.duration + 0.12;
+    cursor += vBuf.duration + 0.10;
 
     if (line.sfx_after && sfxBuffers[line.sfx_after] && line.sfx_after !== introFile && line.sfx_after !== outroFile) {
-      events.push({ buf: sfxBuffers[line.sfx_after], start: cursor - 0.05, fx: 'sfx' });
-      cursor += sfxBuffers[line.sfx_after].duration + 0.12;
+      const sBuf = sfxBuffers[line.sfx_after];
+      events.push({ buf: sBuf, start: cursor - 0.05, fx: 'sfx' });
+      cursor += sBuf.duration + 0.12;
     }
   }
 
@@ -376,7 +381,7 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
   voicePresence.connect(voiceComp);
   voiceComp.connect(voiceMakeup).connect(masterComp);
 
-  // Intro Theme Music (Duck smoothly under Dave's open)
+  // Intro Theme Music
   if (introBuf) {
     const src = offline.createBufferSource();
     src.buffer = introBuf;
@@ -398,7 +403,7 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
     src.start(0);
   }
 
-  // Outro Theme Music (Sneak in under sign-off, swell full, resolve cleanly)
+  // Outro Theme Music
   if (outroBuf) {
     const src = offline.createBufferSource();
     src.buffer = outroBuf;
@@ -444,14 +449,25 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
       lpf.connect(dryGain).connect(masterComp);
       lpf.connect(convolver);
       convolver.connect(wetGain).connect(masterComp);
+      src.start(ev.start);
+    } else if (ev.fx === 'desk_transition') {
+      // Soft (-9 dB under voices), quick, tidy fade-out
+      const g = offline.createGain();
+      const dur = ev.maxDur || Math.min(1.25, ev.buf.duration);
+      g.gain.setValueAtTime(0.34, ev.start);
+      g.gain.setValueAtTime(0.34, ev.start + Math.max(0.05, dur - 0.20));
+      g.gain.linearRampToValueAtTime(0.0001, ev.start + dur);
+      src.connect(g).connect(masterComp);
+      src.start(ev.start, 0, dur);
     } else if (ev.fx === 'sfx') {
       const g = offline.createGain();
-      g.gain.value = 0.74;
+      g.gain.value = 0.68;
       src.connect(g).connect(masterComp);
+      src.start(ev.start);
     } else {
       src.connect(voiceHPF);
+      src.start(ev.start);
     }
-    src.start(ev.start);
   });
 
   const rendered = await offline.startRendering();
