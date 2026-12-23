@@ -31,7 +31,7 @@
 <body>
   <div class="hdr">
     <h1>77.7 THE BULLER BROADCAST</h1>
-    <div class="badge" id="defconBadge">V2.0 • READY FOR TRANSMISSION</div>
+    <div class="badge" id="defconBadge">V2.2 STUDIO • READY</div>
   </div>
 
   <div class="grid">
@@ -53,7 +53,7 @@
     <div class="status" id="statusText">Tap any mode — you can lock your phone immediately after tapping.</div>
     <audio id="player" controls playsinline></audio>
     <div class="actions-row">
-      <button class="btn-sm" id="dlBtn" disabled onclick="downloadEpisode()">⬇ Download WAV</button>
+      <button class="btn-sm" id="dlBtn" disabled onclick="downloadEpisode()">⬇ Download Studio WAV</button>
       <button class="btn-sm" onclick="setSecret()">🔑 Passphrase</button>
     </div>
   </div>
@@ -87,7 +87,6 @@ function setButtonsDisabled(flag) { document.querySelectorAll('button.mode').for
 
 async function apiPost(payload) {
   payload.secret = getSecret();
-  // text/plain avoids CORS preflight OPTIONS on Google Apps Script
   const res = await fetch(APPS_SCRIPT_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -99,16 +98,15 @@ async function apiPost(payload) {
   return data;
 }
 
-/** Generate clean low-volume ambient hold loop so Android keeps lock-screen playback alive */
+/** Clean warm 44.1 kHz hold loop so Android keeps lock-screen playback alive */
 function createHoldLoopBlobUrl() {
-  const sr = 24000, secs = 4, len = sr * secs;
+  const sr = 44100, secs = 4, len = sr * secs;
   const buf = new Float32Array(len);
   for (let i = 0; i < len; i++) {
     const t = i / sr;
-    // Soft warm command-center hum + gentle radar pulse (zero harsh static)
-    const hum = Math.sin(2 * Math.PI * 110 * t) * 0.018 + Math.sin(2 * Math.PI * 165 * t) * 0.01;
-    const pingEnv = Math.exp(-((t % 2.0) * 6)) * 0.03;
-    const ping = Math.sin(2 * Math.PI * 880 * t) * pingEnv;
+    const hum = Math.sin(2 * Math.PI * 110 * t) * 0.015 + Math.sin(2 * Math.PI * 165 * t) * 0.008;
+    const pingEnv = Math.exp(-((t % 2.0) * 6.5)) * 0.025;
+    const ping = Math.sin(2 * Math.PI * 660 * t) * pingEnv;
     buf[i] = hum + ping;
   }
   return URL.createObjectURL(encodeWavMono(buf, sr));
@@ -141,7 +139,7 @@ async function launchBroadcast(mode) {
   document.getElementById('dlBtn').disabled = true;
 
   try {
-    // 1. IMMEDIATELY anchor Android audio session so user can lock phone right away
+    // 1. Anchor Android media session immediately so phone can be locked right away
     player.loop = true;
     player.src = createHoldLoopBlobUrl();
     await player.play().catch(() => {});
@@ -153,14 +151,13 @@ async function launchBroadcast(mode) {
       gps = await getGpsOptional();
     }
 
-    // 2. Generate live script from Apps Script
+    // 2. Generate live script
     setStatus('Scanning desks & writing broadcast script...');
     const ep = await apiPost({ action: 'generateScript', mode, gps });
 
     currentEpisodeTitle = ep.episodeTitle || '77.7 The Buller Broadcast';
     document.getElementById('defconBadge').textContent = ep.defcon?.level || 'BROADCAST LIVE';
 
-    // Show numbered follow-up actions
     const list = document.getElementById('actionsList');
     list.innerHTML = '';
     (ep.followUpActions || []).forEach(a => {
@@ -170,33 +167,34 @@ async function launchBroadcast(mode) {
     });
     document.getElementById('actionsCard').style.display = (ep.followUpActions?.length) ? 'block' : 'none';
 
-    // 3. Fetch ElevenLabs SFX from Drive
-    const neededSfx = [];
+    // 3. Fetch Intro/Outro Music + ElevenLabs SFX
+    const introFile = ep.intro_music || '18_intro_theme_music.mp3';
+    const outroFile = ep.outro_music || '19_outro_theme_music.mp3';
+    const neededSfx = [introFile, outroFile];
     ep.lines.forEach(l => {
       if (l.sfx_before) neededSfx.push(l.sfx_before);
       if (l.sfx_after) neededSfx.push(l.sfx_after);
     });
-    setStatus('Loading custom ElevenLabs SFX...');
-    const sfxResp = neededSfx.length ? await apiPost({ action: 'getSfxMap', filenames: neededSfx }) : { sfx: {} };
+    setStatus('Loading studio music & ElevenLabs SFX...');
+    const sfxResp = await apiPost({ action: 'getSfxMap', filenames: neededSfx });
 
-    // 4. Synthesize voices in fast batches of 5 lines
+    // 4. Synthesize studio voices in batches of 5
     const voiceClips = [];
     const batchSize = 5;
     for (let i = 0; i < ep.lines.length; i += batchSize) {
-      setStatus(`Synthesizing voices (${Math.min(i + batchSize, ep.lines.length)} / ${ep.lines.length})...`);
+      setStatus(`Synthesizing studio voices (${Math.min(i + batchSize, ep.lines.length)} / ${ep.lines.length})...`);
       const batch = ep.lines.slice(i, i + batchSize);
       const res = await apiPost({ action: 'ttsBatch', lines: batch });
       voiceClips.push(...res.clips);
     }
 
-    // 5. Studio Mix via Web Audio OfflineAudioContext (Clean Distant FX + True Voice Overlap!)
-    setStatus('Mastering studio mix, clean distant hot-mics & overlapping cross-talk...');
-    const mixedBlob = await masterEpisodeWav(ep.lines, voiceClips, sfxResp.sfx || {});
+    // 5. 44.1 kHz Studio Broadcast Mastering + Music Ducking + Clean Hot-Mics
+    setStatus('Mastering 44.1 kHz studio broadcast mix...');
+    const mixedBlob = await masterEpisodeWav(ep.lines, voiceClips, sfxResp.sfx || {}, introFile, outroFile);
 
     if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
     currentBlobUrl = URL.createObjectURL(mixedBlob);
 
-    // 6. Seamlessly roll straight from Hold Loop into finished episode (even while locked!)
     player.loop = false;
     player.src = currentBlobUrl;
     setupMediaSession(currentEpisodeTitle, '77.7 The Buller Broadcast • Doomsday Dave');
@@ -219,23 +217,27 @@ async function decodeB64Audio(ctx, base64) {
   return await ctx.decodeAudioData(bytes.buffer.slice(0));
 }
 
-/** Pure clean room impulse (NO static/hiss/buzz — subtle warm interior acoustics) */
+/** Pure clean room impulse (NO static/hiss/buzz — warm interior distance) */
 function createCleanRoomImpulse(ctx, seconds = 0.28) {
   const len = Math.floor(ctx.sampleRate * seconds);
   const impulse = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const data = impulse.getChannelData(ch);
+    let last = 0;
     for (let i = 0; i < len; i++) {
-      // Smooth exponential room tail, pre-smoothed so there is zero hiss
-      const decay = Math.pow(1 - i / len, 3.5);
-      data[i] = (Math.random() * 2 - 1) * decay * 0.22;
+      const decay = Math.pow(1 - i / len, 3.6);
+      // One-pole smooth keeps room tail silky with zero high-frequency hiss
+      const raw = (Math.random() * 2 - 1) * decay * 0.22;
+      last = last * 0.65 + raw * 0.35;
+      data[i] = last;
     }
   }
   return impulse;
 }
 
-async function masterEpisodeWav(lines, voiceClips, sfxMap) {
-  const decodeCtx = new (window.AudioContext || window.webkitAudioContext)();
+async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile) {
+  const sampleRate = 44100; // Full studio CD-quality sample rate
+  const decodeCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate });
   const sfxBuffers = {};
   for (const [name, obj] of Object.entries(sfxMap)) {
     try { sfxBuffers[name] = await decodeB64Audio(decodeCtx, obj.base64); } catch (e) {}
@@ -246,54 +248,142 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap) {
     decodedVoices.push(await decodeB64Audio(decodeCtx, voiceClips[i].base64));
   }
 
-  // Schedule timeline with true negative-offset cross-talk overlap
+  const introBuf = sfxBuffers[introFile] || null;
+  const outroBuf = sfxBuffers[outroFile] || null;
+
+  // Let Intro Theme play 4.2s hook at full volume before Dave speaks over the ducked bed
   const events = [];
-  let cursor = 0.1;
+  let cursor = introBuf ? Math.min(4.2, introBuf.duration * 0.4) : 0.15;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const vBuf = decodedVoices[i];
 
-    // Apply overlap_ms (200–600ms) for interruptions & live cross-talk
     const overlapSec = Math.min(0.6, Math.max(0, (Number(line.overlap_ms) || 0) / 1000));
     if (overlapSec > 0 && cursor > overlapSec) cursor -= overlapSec;
 
-    if (line.sfx_before && sfxBuffers[line.sfx_before]) {
+    if (line.sfx_before && sfxBuffers[line.sfx_before] && line.sfx_before !== introFile && line.sfx_before !== outroFile) {
       events.push({ buf: sfxBuffers[line.sfx_before], start: cursor, fx: 'sfx' });
-      cursor += sfxBuffers[line.sfx_before].duration * 0.88;
+      cursor += sfxBuffers[line.sfx_before].duration * 0.85;
     }
 
     events.push({ buf: vBuf, start: cursor, fx: line.audio_fx || 'studio_clean' });
     cursor += vBuf.duration + 0.12;
 
-    if (line.sfx_after && sfxBuffers[line.sfx_after]) {
+    if (line.sfx_after && sfxBuffers[line.sfx_after] && line.sfx_after !== introFile && line.sfx_after !== outroFile) {
       events.push({ buf: sfxBuffers[line.sfx_after], start: cursor - 0.05, fx: 'sfx' });
-      cursor += sfxBuffers[line.sfx_after].duration + 0.15;
+      cursor += sfxBuffers[line.sfx_after].duration + 0.12;
     }
   }
 
-  const sampleRate = 24000;
-  const totalFrames = Math.ceil((cursor + 1.0) * sampleRate);
-  const offline = new OfflineAudioContext(2, totalFrames, sampleRate);
+  const speechEnd = cursor;
+  const outroStart = outroBuf ? Math.max(0, speechEnd - Math.min(4.0, outroBuf.duration * 0.35)) : speechEnd;
+  const totalSec = outroBuf ? Math.max(speechEnd + 0.8, outroStart + outroBuf.duration + 0.4) : (speechEnd + 0.8);
+
+  const offline = new OfflineAudioContext(2, Math.ceil(totalSec * sampleRate), sampleRate);
   const roomIR = createCleanRoomImpulse(offline, 0.28);
 
+  // === MASTER BROADCAST LIMITER / GLUE BUS ===
+  const masterComp = offline.createDynamicsCompressor();
+  masterComp.threshold.value = -10;
+  masterComp.knee.value = 10;
+  masterComp.ratio.value = 3.5;
+  masterComp.attack.value = 0.004;
+  masterComp.release.value = 0.16;
+
+  const masterOut = offline.createGain();
+  masterOut.gain.value = 1.05;
+  masterComp.connect(masterOut).connect(offline.destination);
+
+  // === STUDIO VOICE CHANNEL STRIP (Warmth + Clarity + Broadcast Compression) ===
+  const voiceHPF = offline.createBiquadFilter();
+  voiceHPF.type = 'highpass';
+  voiceHPF.frequency.value = 85;
+
+  const voiceWarmth = offline.createBiquadFilter();
+  voiceWarmth.type = 'lowshelf';
+  voiceWarmth.frequency.value = 160;
+  voiceWarmth.gain.value = 2.0;
+
+  const voicePresence = offline.createBiquadFilter();
+  voicePresence.type = 'peaking';
+  voicePresence.frequency.value = 3200;
+  voicePresence.Q.value = 1.1;
+  voicePresence.gain.value = 2.4;
+
+  const voiceComp = offline.createDynamicsCompressor();
+  voiceComp.threshold.value = -16;
+  voiceComp.knee.value = 12;
+  voiceComp.ratio.value = 3.0;
+  voiceComp.attack.value = 0.006;
+  voiceComp.release.value = 0.18;
+
+  const voiceMakeup = offline.createGain();
+  voiceMakeup.gain.value = 1.25;
+
+  voiceHPF.connect(voiceWarmth);
+  voiceWarmth.connect(voicePresence);
+  voicePresence.connect(voiceComp);
+  voiceComp.connect(voiceMakeup).connect(masterComp);
+
+  // === INTRO THEME MUSIC (Full hook -> Smooth Duck under Dave -> Clean Fade Out) ===
+  if (introBuf) {
+    const src = offline.createBufferSource();
+    src.buffer = introBuf;
+    const g = offline.createGain();
+    const d = introBuf.duration;
+    const duckAt = Math.min(4.0, d * 0.35);
+
+    g.gain.setValueAtTime(0.001, 0);
+    g.gain.linearRampToValueAtTime(0.80, 0.25);
+    g.gain.setValueAtTime(0.80, duckAt);
+    g.gain.linearRampToValueAtTime(0.16, duckAt + 0.9); // Duck smoothly -14dB under Dave
+    if (d > duckAt + 2.5) {
+      g.gain.setValueAtTime(0.16, d - 1.8);
+      g.gain.linearRampToValueAtTime(0.0001, d);
+    } else {
+      g.gain.linearRampToValueAtTime(0.0001, d);
+    }
+    src.connect(g).connect(masterComp);
+    src.start(0);
+  }
+
+  // === OUTRO THEME MUSIC (Sneak in under sign-off -> Swell full -> Clean Fade Out) ===
+  if (outroBuf) {
+    const src = offline.createBufferSource();
+    src.buffer = outroBuf;
+    const g = offline.createGain();
+    const d = outroBuf.duration;
+    const swellAt = Math.max(outroStart + 0.6, speechEnd - 0.15);
+    const endAt = outroStart + d;
+
+    g.gain.setValueAtTime(0.001, outroStart);
+    g.gain.linearRampToValueAtTime(0.17, Math.min(swellAt, outroStart + 1.2));
+    g.gain.setValueAtTime(0.17, swellAt);
+    g.gain.linearRampToValueAtTime(0.82, Math.min(endAt - 1.2, swellAt + 0.9));
+    g.gain.setValueAtTime(0.82, Math.max(swellAt + 0.9, endAt - 1.5));
+    g.gain.linearRampToValueAtTime(0.0001, endAt);
+    src.connect(g).connect(masterComp);
+    src.start(outroStart);
+  }
+
+  // === SCHEDULE VOICES & SFX ===
   events.forEach(ev => {
     const src = offline.createBufferSource();
     src.buffer = ev.buf;
 
     if (ev.fx === 'off_mic_distant_clean') {
-      // Pure distant off-axis voice: -7.5 dB, clean 2.8 kHz low-pass + subtle clean room acoustics (ZERO fuzz/hiss/buzz)
+      const hpf = offline.createBiquadFilter();
+      hpf.type = 'highpass';
+      hpf.frequency.value = 180;
+
       const lpf = offline.createBiquadFilter();
       lpf.type = 'lowpass';
       lpf.frequency.value = 2800;
       lpf.Q.value = 0.6;
 
-      const hpf = offline.createBiquadFilter();
-      hpf.type = 'highpass';
-      hpf.frequency.value = 180;
-
       const dryGain = offline.createGain();
-      dryGain.gain.value = 0.40; // ~ -8 dB distant
+      dryGain.gain.value = 0.42;
 
       const convolver = offline.createConvolver();
       convolver.buffer = roomIR;
@@ -302,15 +392,15 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap) {
 
       src.connect(hpf);
       hpf.connect(lpf);
-      lpf.connect(dryGain).connect(offline.destination);
+      lpf.connect(dryGain).connect(masterComp);
       lpf.connect(convolver);
-      convolver.connect(wetGain).connect(offline.destination);
+      convolver.connect(wetGain).connect(masterComp);
     } else if (ev.fx === 'sfx') {
       const g = offline.createGain();
-      g.gain.value = 0.78;
-      src.connect(g).connect(offline.destination);
+      g.gain.value = 0.72;
+      src.connect(g).connect(masterComp);
     } else {
-      src.connect(offline.destination);
+      src.connect(voiceHPF);
     }
     src.start(ev.start);
   });
