@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>77.7 The Buller Broadcast</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#b91c1c" />
+  <style>
+    :root { --bg:#0d1117; --card:#161b22; --accent:#dc2626; --gold:#f59e0b; --text:#f3f4f6; --muted:#9ca3af; }
+    * { box-sizing:border-box; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); padding:16px; max-width:600px; margin:auto; }
+    .hdr { text-align:center; border-bottom:1px solid #30363d; padding-bottom:12px; margin-bottom:16px; }
+    .hdr h1 { margin:0; font-size:1.35rem; letter-spacing:0.5px; }
+    .badge { display:inline-block; margin-top:6px; padding:4px 10px; border-radius:999px; font-size:0.78rem; font-weight:700; background:#27272a; color:var(--gold); }
+    .grid { display:grid; gap:12px; margin-bottom:16px; }
+    button.mode { width:100%; padding:16px; border:none; border-radius:12px; font-size:1.05rem; font-weight:700; color:#fff; cursor:pointer; text-align:left; display:flex; justify-content:space-between; align-items:center; }
+    .morning { background:linear-gradient(135deg,#b91c1c,#7f1d1d); }
+    .midday  { background:linear-gradient(135deg,#b45309,#78350f); }
+    .home    { background:linear-gradient(135deg,#1d4ed8,#1e3a8a); }
+    button:disabled { opacity:0.45; cursor:not-allowed; }
+    .card { background:var(--card); border:1px solid #30363d; border-radius:12px; padding:14px; margin-bottom:14px; }
+    .status { font-size:0.9rem; color:var(--gold); min-height:22px; }
+    audio { width:100%; margin-top:10px; }
+    .actions-row { display:flex; gap:10px; margin-top:10px; }
+    .btn-sm { flex:1; padding:10px; border-radius:8px; border:1px solid #30363d; background:#21262d; color:#fff; font-weight:600; cursor:pointer; }
+    .todo { padding-left:18px; margin:8px 0 0; line-height:1.5; font-size:0.92rem; }
+    .small { font-size:0.78rem; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <h1>77.7 THE BULLER BROADCAST</h1>
+    <div class="badge" id="defconBadge">V2.0 • READY FOR TRANSMISSION</div>
+  </div>
+
+  <div class="grid">
+    <button class="mode morning" onclick="launchBroadcast('morning')">
+      <span>Morning Broadcast<br><span class="small" style="color:#fecaca">Full 10–30 min show • All desks</span></span>
+      <span>▶</span>
+    </button>
+    <button class="mode midday" onclick="launchBroadcast('midday')">
+      <span>Midday Update<br><span class="small" style="color:#fde68a">Delta brief since last broadcast</span></span>
+      <span>⚡</span>
+    </button>
+    <button class="mode home" onclick="launchBroadcast('drive_home')">
+      <span>Drive-Home Update (GPS)<br><span class="small" style="color:#bfdbfe">Live route + weather + delta brief</span></span>
+      <span>🚚</span>
+    </button>
+  </div>
+
+  <div class="card">
+    <div class="status" id="statusText">Tap any mode — you can lock your phone immediately after tapping.</div>
+    <audio id="player" controls playsinline></audio>
+    <div class="actions-row">
+      <button class="btn-sm" id="dlBtn" disabled onclick="downloadEpisode()">⬇ Download WAV</button>
+      <button class="btn-sm" onclick="setSecret()">🔑 Passphrase</button>
+    </div>
+  </div>
+
+  <div class="card" id="actionsCard" style="display:none">
+    <strong>Follow-Up Actions</strong>
+    <ol class="todo" id="actionsList"></ol>
+  </div>
+
+<script>
+// === PASTE YOUR APPS SCRIPT WEB APP URL BELOW ===
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwpUgFwu5_sFsqIoLkhXcsq7QIEJBXGgD9xRjDvNttO0xvfmYkM4d5NTHUG4nDn1HvE/exec';
+
+let currentBlobUrl = null;
+let currentEpisodeTitle = '77.7_Buller_Broadcast';
+
+function getSecret() {
+  let s = localStorage.getItem('BULLER_SECRET');
+  if (!s) {
+    s = prompt('Enter your APP_SECRET passphrase:') || '';
+    if (s) localStorage.setItem('BULLER_SECRET', s);
+  }
+  return s;
+}
+function setSecret() {
+  const s = prompt('Update APP_SECRET passphrase:', localStorage.getItem('BULLER_SECRET') || '');
+  if (s !== null) localStorage.setItem('BULLER_SECRET', s);
+}
+function setStatus(msg) { document.getElementById('statusText').textContent = msg; }
+function setButtonsDisabled(flag) { document.querySelectorAll('button.mode').forEach(b => b.disabled = flag); }
+
+async function apiPost(payload) {
+  payload.secret = getSecret();
+  // text/plain avoids CORS preflight OPTIONS on Google Apps Script
+  const res = await fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    redirect: 'follow',
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.error || 'Server error');
+  return data;
+}
+
+/** Generate clean low-volume ambient hold loop so Android keeps lock-screen playback alive */
+function createHoldLoopBlobUrl() {
+  const sr = 24000, secs = 4, len = sr * secs;
+  const buf = new Float32Array(len);
+  for (let i = 0; i < len; i++) {
+    const t = i / sr;
+    // Soft warm command-center hum + gentle radar pulse (zero harsh static)
+    const hum = Math.sin(2 * Math.PI * 110 * t) * 0.018 + Math.sin(2 * Math.PI * 165 * t) * 0.01;
+    const pingEnv = Math.exp(-((t % 2.0) * 6)) * 0.03;
+    const ping = Math.sin(2 * Math.PI * 880 * t) * pingEnv;
+    buf[i] = hum + ping;
+  }
+  return URL.createObjectURL(encodeWavMono(buf, sr));
+}
+
+function getGpsOptional() {
+  return new Promise(resolve => {
+    if (!navigator.geolocation) return resolve(null);
+    navigator.geolocation.getCurrentPosition(
+      pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 7000 }
+    );
+  });
+}
+
+function setupMediaSession(title, artist) {
+  const player = document.getElementById('player');
+  if (!('mediaSession' in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({ title, artist });
+  navigator.mediaSession.setActionHandler('play', () => player.play());
+  navigator.mediaSession.setActionHandler('pause', () => player.pause());
+  navigator.mediaSession.setActionHandler('seekbackward', () => { player.currentTime = Math.max(0, player.currentTime - 15); });
+  navigator.mediaSession.setActionHandler('seekforward', () => { player.currentTime = Math.min(player.duration || 0, player.currentTime + 15); });
+}
+
+async function launchBroadcast(mode) {
+  const player = document.getElementById('player');
+  setButtonsDisabled(true);
+  document.getElementById('dlBtn').disabled = true;
+
+  try {
+    // 1. IMMEDIATELY anchor Android audio session so user can lock phone right away
+    player.loop = true;
+    player.src = createHoldLoopBlobUrl();
+    await player.play().catch(() => {});
+    setupMediaSession('Decrypting Intel...', '77.7 The Buller Broadcast');
+
+    let gps = null;
+    if (mode === 'drive_home') {
+      setStatus('Locking GPS coordinates for convoy route home...');
+      gps = await getGpsOptional();
+    }
+
+    // 2. Generate live script from Apps Script
+    setStatus('Scanning desks & writing broadcast script...');
+    const ep = await apiPost({ action: 'generateScript', mode, gps });
+
+    currentEpisodeTitle = ep.episodeTitle || '77.7 The Buller Broadcast';
+    document.getElementById('defconBadge').textContent = ep.defcon?.level || 'BROADCAST LIVE';
+
+    // Show numbered follow-up actions
+    const list = document.getElementById('actionsList');
+    list.innerHTML = '';
+    (ep.followUpActions || []).forEach(a => {
+      const li = document.createElement('li');
+      li.textContent = a.replace(/^\d+\.\s*/, '');
+      list.appendChild(li);
+    });
+    document.getElementById('actionsCard').style.display = (ep.followUpActions?.length) ? 'block' : 'none';
+
+    // 3. Fetch ElevenLabs SFX from Drive
+    const neededSfx = [];
+    ep.lines.forEach(l => {
+      if (l.sfx_before) neededSfx.push(l.sfx_before);
+      if (l.sfx_after) neededSfx.push(l.sfx_after);
+    });
+    setStatus('Loading custom ElevenLabs SFX...');
+    const sfxResp = neededSfx.length ? await apiPost({ action: 'getSfxMap', filenames: neededSfx }) : { sfx: {} };
+
+    // 4. Synthesize voices in fast batches of 5 lines
+    const voiceClips = [];
+    const batchSize = 5;
+    for (let i = 0; i < ep.lines.length; i += batchSize) {
+      setStatus(`Synthesizing voices (${Math.min(i + batchSize, ep.lines.length)} / ${ep.lines.length})...`);
+      const batch = ep.lines.slice(i, i + batchSize);
+      const res = await apiPost({ action: 'ttsBatch', lines: batch });
+      voiceClips.push(...res.clips);
+    }
+
+    // 5. Studio Mix via Web Audio OfflineAudioContext (Clean Distant FX + True Voice Overlap!)
+    setStatus('Mastering studio mix, clean distant hot-mics & overlapping cross-talk...');
+    const mixedBlob = await masterEpisodeWav(ep.lines, voiceClips, sfxResp.sfx || {});
+
+    if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
+    currentBlobUrl = URL.createObjectURL(mixedBlob);
+
+    // 6. Seamlessly roll straight from Hold Loop into finished episode (even while locked!)
+    player.loop = false;
+    player.src = currentBlobUrl;
+    setupMediaSession(currentEpisodeTitle, '77.7 The Buller Broadcast • Doomsday Dave');
+    await player.play();
+
+    document.getElementById('dlBtn').disabled = false;
+    setStatus(`Now Playing: ${currentEpisodeTitle}`);
+  } catch (err) {
+    player.pause();
+    setStatus('Error: ' + err.message);
+  } finally {
+    setButtonsDisabled(false);
+  }
+}
+
+async function decodeB64Audio(ctx, base64) {
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return await ctx.decodeAudioData(bytes.buffer.slice(0));
+}
+
+/** Pure clean room impulse (NO static/hiss/buzz — subtle warm interior acoustics) */
+function createCleanRoomImpulse(ctx, seconds = 0.28) {
+  const len = Math.floor(ctx.sampleRate * seconds);
+  const impulse = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = impulse.getChannelData(ch);
+    for (let i = 0; i < len; i++) {
+      // Smooth exponential room tail, pre-smoothed so there is zero hiss
+      const decay = Math.pow(1 - i / len, 3.5);
+      data[i] = (Math.random() * 2 - 1) * decay * 0.22;
+    }
+  }
+  return impulse;
+}
+
+async function masterEpisodeWav(lines, voiceClips, sfxMap) {
+  const decodeCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const sfxBuffers = {};
+  for (const [name, obj] of Object.entries(sfxMap)) {
+    try { sfxBuffers[name] = await decodeB64Audio(decodeCtx, obj.base64); } catch (e) {}
+  }
+
+  const decodedVoices = [];
+  for (let i = 0; i < voiceClips.length; i++) {
+    decodedVoices.push(await decodeB64Audio(decodeCtx, voiceClips[i].base64));
+  }
+
+  // Schedule timeline with true negative-offset cross-talk overlap
+  const events = [];
+  let cursor = 0.1;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const vBuf = decodedVoices[i];
+
+    // Apply overlap_ms (200–600ms) for interruptions & live cross-talk
+    const overlapSec = Math.min(0.6, Math.max(0, (Number(line.overlap_ms) || 0) / 1000));
+    if (overlapSec > 0 && cursor > overlapSec) cursor -= overlapSec;
+
+    if (line.sfx_before && sfxBuffers[line.sfx_before]) {
+      events.push({ buf: sfxBuffers[line.sfx_before], start: cursor, fx: 'sfx' });
+      cursor += sfxBuffers[line.sfx_before].duration * 0.88;
+    }
+
+    events.push({ buf: vBuf, start: cursor, fx: line.audio_fx || 'studio_clean' });
+    cursor += vBuf.duration + 0.12;
+
+    if (line.sfx_after && sfxBuffers[line.sfx_after]) {
+      events.push({ buf: sfxBuffers[line.sfx_after], start: cursor - 0.05, fx: 'sfx' });
+      cursor += sfxBuffers[line.sfx_after].duration + 0.15;
+    }
+  }
+
+  const sampleRate = 24000;
+  const totalFrames = Math.ceil((cursor + 1.0) * sampleRate);
+  const offline = new OfflineAudioContext(2, totalFrames, sampleRate);
+  const roomIR = createCleanRoomImpulse(offline, 0.28);
+
+  events.forEach(ev => {
+    const src = offline.createBufferSource();
+    src.buffer = ev.buf;
+
+    if (ev.fx === 'off_mic_distant_clean') {
+      // Pure distant off-axis voice: -7.5 dB, clean 2.8 kHz low-pass + subtle clean room acoustics (ZERO fuzz/hiss/buzz)
+      const lpf = offline.createBiquadFilter();
+      lpf.type = 'lowpass';
+      lpf.frequency.value = 2800;
+      lpf.Q.value = 0.6;
+
+      const hpf = offline.createBiquadFilter();
+      hpf.type = 'highpass';
+      hpf.frequency.value = 180;
+
+      const dryGain = offline.createGain();
+      dryGain.gain.value = 0.40; // ~ -8 dB distant
+
+      const convolver = offline.createConvolver();
+      convolver.buffer = roomIR;
+      const wetGain = offline.createGain();
+      wetGain.gain.value = 0.18;
+
+      src.connect(hpf);
+      hpf.connect(lpf);
+      lpf.connect(dryGain).connect(offline.destination);
+      lpf.connect(convolver);
+      convolver.connect(wetGain).connect(offline.destination);
+    } else if (ev.fx === 'sfx') {
+      const g = offline.createGain();
+      g.gain.value = 0.78;
+      src.connect(g).connect(offline.destination);
+    } else {
+      src.connect(offline.destination);
+    }
+    src.start(ev.start);
+  });
+
+  const rendered = await offline.startRendering();
+  decodeCtx.close();
+  return encodeWavStereo(rendered);
+}
+
+function encodeWavStereo(audioBuffer) {
+  const numCh = 2, sr = audioBuffer.sampleRate;
+  const L = audioBuffer.getChannelData(0), R = audioBuffer.getChannelData(1);
+  const len = L.length;
+  const buf = new ArrayBuffer(44 + len * numCh * 2);
+  const view = new DataView(buf);
+  const ws = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+  ws(0, 'RIFF'); view.setUint32(4, 36 + len * 4, true); ws(8, 'WAVE'); ws(12, 'fmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, numCh, true);
+  view.setUint32(24, sr, true); view.setUint32(28, sr * 4, true); view.setUint16(32, 4, true);
+  view.setUint16(34, 16, true); ws(36, 'data'); view.setUint32(40, len * 4, true);
+  let off = 44;
+  for (let i = 0; i < len; i++) {
+    const sL = Math.max(-1, Math.min(1, L[i]));
+    const sR = Math.max(-1, Math.min(1, R[i]));
+    view.setInt16(off, sL < 0 ? sL * 0x8000 : sL * 0x7FFF, true); off += 2;
+    view.setInt16(off, sR < 0 ? sR * 0x8000 : sR * 0x7FFF, true); off += 2;
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+function encodeWavMono(samples, sr) {
+  const buf = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buf);
+  const ws = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+  ws(0, 'RIFF'); view.setUint32(4, 36 + samples.length * 2, true); ws(8, 'WAVE'); ws(12, 'fmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, sr, true); view.setUint32(28, sr * 2, true); view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true); ws(36, 'data'); view.setUint32(40, samples.length * 2, true);
+  let off = 44;
+  for (let i = 0; i < samples.length; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true); off += 2;
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+function downloadEpisode() {
+  if (!currentBlobUrl) return;
+  const a = document.createElement('a');
+  a.href = currentBlobUrl;
+  a.download = currentEpisodeTitle.replace(/[^a-z0-9_-]/gi, '_') + '.wav';
+  a.click();
+}
+</script>
+</body>
+</html>
