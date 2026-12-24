@@ -6,10 +6,11 @@
   <title>77.7 The Buller Broadcast</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#b91c1c" />
+  <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
   <style>
     :root { --bg:#0d1117; --card:#161b22; --accent:#dc2626; --gold:#f59e0b; --text:#f3f4f6; --muted:#9ca3af; }
     * { box-sizing:border-box; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
-    body { margin:0; background:var(--bg); color:var(--text); padding:16px; max-width:600px; margin:auto; }
+    body { margin:0; background:var(--bg); color:var(--text); padding:16px; max-width:620px; margin:auto; }
     .hdr { text-align:center; border-bottom:1px solid #30363d; padding-bottom:12px; margin-bottom:16px; }
     .hdr h1 { margin:0; font-size:1.35rem; letter-spacing:0.5px; }
     .badge { display:inline-block; margin-top:6px; padding:4px 10px; border-radius:999px; font-size:0.78rem; font-weight:700; background:#27272a; color:var(--gold); }
@@ -24,22 +25,28 @@
     .sfx-row label { display:block; font-size:0.75rem; color:var(--muted); margin-bottom:4px; }
     .sfx-row input { width:100%; padding:8px 10px; border-radius:8px; border:1px solid #30363d; background:#0d1117; color:var(--text); font-size:0.9rem; }
     .status { font-size:0.9rem; color:var(--gold); min-height:22px; }
+    .chatter-banner { font-size:0.78rem; color:#93c5fd; margin-top:4px; min-height:16px; }
     audio { width:100%; margin-top:10px; }
     .actions-row { display:flex; gap:10px; margin-top:10px; }
-    .btn-sm { flex:1; padding:10px; border-radius:8px; border:1px solid #30363d; background:#21262d; color:#fff; font-weight:600; cursor:pointer; }
+    .btn-sm { flex:1; padding:10px; border-radius:8px; border:1px solid #30363d; background:#21262d; color:#fff; font-weight:600; cursor:pointer; font-size:0.86rem; }
     .todo { padding-left:18px; margin:8px 0 0; line-height:1.5; font-size:0.92rem; }
     .small { font-size:0.78rem; color:var(--muted); }
+    .archive-list { margin-top:10px; max-height:260px; overflow-y:auto; display:grid; gap:8px; }
+    .archive-item { width:100%; text-align:left; padding:10px 12px; border-radius:9px; border:1px solid #30363d; background:#0d1117; color:var(--text); cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .archive-item:hover { border-color:var(--gold); }
+    .archive-title { font-weight:600; font-size:0.88rem; }
+    .archive-meta { font-size:0.74rem; color:var(--muted); margin-top:2px; }
   </style>
 </head>
 <body>
   <div class="hdr">
     <h1>77.7 THE BULLER BROADCAST</h1>
-    <div class="badge" id="defconBadge">V2.4 STUDIO • EXPRESSIVE</div>
+    <div class="badge" id="defconBadge">V2.6 STUDIO • ARCHIVE + LIVE HOLD</div>
   </div>
 
   <div class="grid">
     <button class="mode morning" onclick="launchBroadcast('morning')">
-      <span>Morning Broadcast<br><span class="small" style="color:#fecaca">Full 10–30 min show • All desks</span></span>
+      <span>Morning Broadcast<br><span class="small" style="color:#fecaca">All desks & segments (shuffled) + Theology Deep Dive</span></span>
       <span>▶</span>
     </button>
     <button class="mode midday" onclick="launchBroadcast('midday')">
@@ -47,33 +54,35 @@
       <span>⚡</span>
     </button>
     <button class="mode home" onclick="launchBroadcast('drive_home')">
-      <span>Drive-Home Update (GPS)<br><span class="small" style="color:#bfdbfe">Live route + weather + delta brief</span></span>
+      <span>Drive-Home Update (GPS)<br><span class="small" style="color:#bfdbfe">Live route + Spruce Grove / Stony Plain roads + delta</span></span>
       <span>🚚</span>
     </button>
   </div>
 
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <strong style="font-size:0.88rem">New Special SFX Budget (Per Episode)</strong>
+      <strong style="font-size:0.88rem">ElevenLabs Per-Episode Counts (Smart Auto-Duration)</strong>
       <span class="small">Blank = Sheet default</span>
     </div>
     <div class="sfx-row">
       <div>
         <label for="sfxCount">Max New SFX Count</label>
-        <input id="sfxCount" type="number" min="0" max="20" placeholder="Sheet default (4)" onchange="saveSfxPrefs()" />
+        <input id="sfxCount" type="number" min="0" max="20" placeholder="Sheet default (6)" onchange="savePrefs()" />
       </div>
       <div>
-        <label for="sfxSecs">Max New Seconds</label>
-        <input id="sfxSecs" type="number" min="0" max="90" step="1" placeholder="Sheet default (16s)" onchange="saveSfxPrefs()" />
+        <label for="musicCount">Max New Music Count</label>
+        <input id="musicCount" type="number" min="0" max="10" placeholder="Sheet default (2)" onchange="savePrefs()" />
       </div>
     </div>
   </div>
 
   <div class="card">
-    <div class="status" id="statusText">Tap any mode — you can lock your phone immediately after tapping.</div>
+    <div class="status" id="statusText">Tap any mode — elevator music & backstage chaos play immediately so you can lock your phone.</div>
+    <div class="chatter-banner" id="chatterText"></div>
     <audio id="player" controls playsinline></audio>
+    <audio id="chatterPlayer" playsinline style="display:none"></audio>
     <div class="actions-row">
-      <button class="btn-sm" id="dlBtn" disabled onclick="downloadEpisode()">⬇ Download Studio WAV</button>
+      <button class="btn-sm" id="dlBtn" disabled onclick="downloadEpisode()">⬇ Download Broadcast</button>
       <button class="btn-sm" onclick="setSecret()">🔑 Passphrase</button>
     </div>
   </div>
@@ -83,31 +92,46 @@
     <ol class="todo" id="actionsList"></ol>
   </div>
 
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong style="font-size:0.92rem">Previous Episodes (Drive Archive)</strong>
+      <button class="btn-sm" style="flex:0;padding:5px 10px;font-size:0.78rem" onclick="refreshArchives()">↻ Refresh</button>
+    </div>
+    <div class="archive-list" id="archiveList">
+      <div class="small">Tap Refresh (or set passphrase) to load past broadcasts.</div>
+    </div>
+  </div>
+
 <script>
 // === LIVE APPS SCRIPT WEB APP URL ===
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwpUgFwu5_sFsqIoLkhXcsq7QIEJBXGgD9xRjDvNttO0xvfmYkM4d5NTHUG4nDn1HvE/exec';
 
 let currentBlobUrl = null;
+let currentBlobExt = 'mp3';
 let currentEpisodeTitle = '77.7_Buller_Broadcast';
+let holdSessionActive = false;
+let holdSessionId = 0;
 
-(function loadSfxPrefs() {
-  const c = localStorage.getItem('BULLER_SFX_COUNT');
-  const s = localStorage.getItem('BULLER_SFX_SECS');
-  if (c !== null) document.getElementById('sfxCount').value = c;
-  if (s !== null) document.getElementById('sfxSecs').value = s;
+// --- Preferences ---
+(function loadPrefs() {
+  const sfx = localStorage.getItem('BULLER_SFX_COUNT');
+  const mus = localStorage.getItem('BULLER_MUSIC_COUNT');
+  if (sfx !== null) document.getElementById('sfxCount').value = sfx;
+  if (mus !== null) document.getElementById('musicCount').value = mus;
+  if (localStorage.getItem('BULLER_SECRET')) refreshArchives();
 })();
 
-function saveSfxPrefs() {
+function savePrefs() {
   localStorage.setItem('BULLER_SFX_COUNT', document.getElementById('sfxCount').value.trim());
-  localStorage.setItem('BULLER_SFX_SECS', document.getElementById('sfxSecs').value.trim());
+  localStorage.setItem('BULLER_MUSIC_COUNT', document.getElementById('musicCount').value.trim());
 }
 
-function getSfxOverrides() {
+function getBudgetOverrides() {
   const c = document.getElementById('sfxCount').value.trim();
-  const s = document.getElementById('sfxSecs').value.trim();
+  const m = document.getElementById('musicCount').value.trim();
   const out = {};
   if (c !== '') out.maxNewSfxCount = Number(c);
-  if (s !== '') out.maxNewSfxSeconds = Number(s);
+  if (m !== '') out.maxNewMusicCount = Number(m);
   return Object.keys(out).length ? out : null;
 }
 
@@ -121,35 +145,106 @@ function getSecret() {
 }
 function setSecret() {
   const s = prompt('Update APP_SECRET passphrase:', localStorage.getItem('BULLER_SECRET') || '');
-  if (s !== null) localStorage.setItem('BULLER_SECRET', s);
+  if (s !== null) {
+    localStorage.setItem('BULLER_SECRET', s);
+    refreshArchives();
+  }
 }
 function setStatus(msg) { document.getElementById('statusText').textContent = msg; }
+function setChatterStatus(msg) { document.getElementById('chatterText').textContent = msg; }
 function setButtonsDisabled(flag) { document.querySelectorAll('button.mode').forEach(b => b.disabled = flag); }
 
-async function apiPost(payload) {
+async function apiPost(payload, retries = 2) {
   payload.secret = getSecret();
-  const res = await fetch(APPS_SCRIPT_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    redirect: 'follow',
-    body: JSON.stringify(payload)
-  });
-  const data = await res.json();
-  if (!data.ok) throw new Error(data.error || 'Server error');
-  return data;
+  let lastErr = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        redirect: 'follow',
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Server error');
+      return data;
+    } catch (e) {
+      lastErr = e;
+      if (attempt < retries) await sleep(900 * (attempt + 1));
+    }
+  }
+  throw lastErr;
 }
 
-function createHoldLoopBlobUrl() {
-  const sr = 44100, secs = 4, len = sr * secs;
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// --- Tiny IndexedDB Cache for Instant ElevenLabs Elevator Music ---
+function openAudioCacheDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('BullerAudioCacheV1', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('clips');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function getCachedBlob(key) {
+  try {
+    const db = await openAudioCacheDb();
+    return await new Promise(resolve => {
+      const tx = db.transaction('clips', 'readonly');
+      const req = tx.objectStore('clips').get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    });
+  } catch (e) { return null; }
+}
+async function setCachedBlob(key, blob) {
+  try {
+    const db = await openAudioCacheDb();
+    await new Promise(resolve => {
+      const tx = db.transaction('clips', 'readwrite');
+      tx.objectStore('clips').put(blob, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch (e) {}
+}
+
+/** Tiny 0.05s silent WAV to unlock Android autoplay on Channel 2 (chatterPlayer) */
+function createSilentPrimeUrl() {
+  return URL.createObjectURL(encodeWavMono(new Float32Array(2205), 44100));
+}
+
+/** Smooth synthesized fallback lounge chord loop (used only until ElevenLabs elevator MP3 caches) */
+function createFallbackElevatorUrl() {
+  const sr = 22050, secs = 6, len = sr * secs;
   const buf = new Float32Array(len);
+  const chords = [[261.6, 329.6, 392.0, 493.9], [293.7, 349.2, 440.0, 523.3], [246.9, 293.7, 392.0, 493.9]];
   for (let i = 0; i < len; i++) {
     const t = i / sr;
-    const hum = Math.sin(2 * Math.PI * 110 * t) * 0.015 + Math.sin(2 * Math.PI * 165 * t) * 0.008;
-    const pingEnv = Math.exp(-((t % 2.0) * 6.5)) * 0.025;
-    const ping = Math.sin(2 * Math.PI * 660 * t) * pingEnv;
-    buf[i] = hum + ping;
+    const ch = chords[Math.floor(t / 2) % chords.length];
+    const env = 0.25 + 0.12 * Math.sin(2 * Math.PI * 0.5 * t);
+    let s = 0;
+    for (const f of ch) s += Math.sin(2 * Math.PI * f * t) * 0.04;
+    buf[i] = s * env;
   }
   return URL.createObjectURL(encodeWavMono(buf, sr));
+}
+
+function b64ToBlob(base64, mime = 'audio/mpeg') {
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+function uint8ToBase64(bytes) {
+  let binary = '';
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+  }
+  return btoa(binary);
 }
 
 function getGpsOptional() {
@@ -173,16 +268,144 @@ function setupMediaSession(title, artist) {
   navigator.mediaSession.setActionHandler('seekforward', () => { player.currentTime = Math.min(player.duration || 0, player.currentTime + 15); });
 }
 
+function renderFollowUpActions(actions) {
+  const list = document.getElementById('actionsList');
+  list.innerHTML = '';
+  (actions || []).forEach(a => {
+    const li = document.createElement('li');
+    li.textContent = String(a).replace(/^\d+\.\s*/, '');
+    list.appendChild(li);
+  });
+  document.getElementById('actionsCard').style.display = (actions && actions.length) ? 'block' : 'none';
+}
+
+/**
+ * Dual-Audio Hold Room:
+ * Channel 1 (player): Loops ElevenLabs elevator music softly.
+ * Channel 2 (chatterPlayer): Plays freshly generated Dave/cast pre-show panic & hot-mic lines on top!
+ */
+async function startElevatorAndLiveChatter(mode, sessionId) {
+  const player = document.getElementById('player');
+  const chatter = document.getElementById('chatterPlayer');
+
+  // Upgrade Channel 1 to real ElevenLabs elevator music if not already cached
+  (async () => {
+    let elevBlob = await getCachedBlob('elevator_music_v26');
+    if (!elevBlob) {
+      try {
+        const resp = await apiPost({ action: 'getElevatorMusic' }, 1);
+        elevBlob = b64ToBlob(resp.base64, resp.mime || 'audio/mpeg');
+        await setCachedBlob('elevator_music_v26', elevBlob);
+      } catch (e) { return; }
+    }
+    if (!holdSessionActive || holdSessionId !== sessionId) return;
+    const url = URL.createObjectURL(elevBlob);
+    player.src = url;
+    player.loop = true;
+    player.volume = 0.55;
+    await player.play().catch(() => {});
+  })();
+
+  // Generate & stream live backstage panic / hot-mic snippets over Channel 2
+  try {
+    const banterResp = await apiPost({ action: 'generatePreShowBanter', mode }, 1);
+    const snippets = banterResp.lines || [];
+    if (!snippets.length || !holdSessionActive || holdSessionId !== sessionId) return;
+
+    const clipQueue = [];
+    let fetchingDone = false;
+
+    // Background producer: synthesize 2 snippets at a time so first voice hits within seconds!
+    (async () => {
+      for (let i = 0; i < snippets.length; i += 2) {
+        if (!holdSessionActive || holdSessionId !== sessionId) break;
+        try {
+          const batch = snippets.slice(i, i + 2);
+          const tts = await apiPost({ action: 'ttsBatch', lines: batch }, 1);
+          tts.clips.forEach((clip, idx) => {
+            clipQueue.push({
+              speaker: batch[idx].speaker || 'Backstage Hot Mic',
+              blob: b64ToBlob(clip.base64, clip.mime || 'audio/wav')
+            });
+          });
+        } catch (e) {}
+      }
+      fetchingDone = true;
+    })();
+
+    // Playback consumer: duck elevator music during each hot-mic outburst, then swell back up
+    let played = [];
+    while (holdSessionActive && holdSessionId === sessionId) {
+      let nextItem = clipQueue.shift();
+      if (!nextItem && fetchingDone && played.length) {
+        // Loop collected backstage clips gently if generation takes extra long
+        nextItem = played[Math.floor(Math.random() * played.length)];
+      }
+      if (!nextItem) {
+        await sleep(500);
+        continue;
+      }
+      if (!played.includes(nextItem)) played.push(nextItem);
+      if (!holdSessionActive || holdSessionId !== sessionId) break;
+
+      setChatterStatus(`🎙 Hot Mic (${nextItem.speaker})...`);
+      player.volume = 0.18; // Duck elevator music smoothly under backstage voice
+      const clipUrl = URL.createObjectURL(nextItem.blob);
+      await new Promise(resolve => {
+        chatter.onended = resolve;
+        chatter.onerror = resolve;
+        chatter.src = clipUrl;
+        chatter.volume = 0.92;
+        chatter.play().catch(resolve);
+      });
+      URL.revokeObjectURL(clipUrl);
+
+      if (!holdSessionActive || holdSessionId !== sessionId) break;
+      player.volume = 0.55; // Swell elevator music back up between snippets
+      setChatterStatus('♫ Studio Hold Music...');
+      await sleep(3800 + Math.random() * 2600);
+    }
+  } catch (e) {
+    // Elevator music keeps looping smoothly even if backstage banter fails
+  }
+}
+
+function stopHoldRoom() {
+  holdSessionActive = false;
+  holdSessionId++;
+  const player = document.getElementById('player');
+  const chatter = document.getElementById('chatterPlayer');
+  try { chatter.pause(); chatter.removeAttribute('src'); chatter.load(); } catch (e) {}
+  player.volume = 1.0;
+  setChatterStatus('');
+}
+
+// --- Launch New Broadcast ---
 async function launchBroadcast(mode) {
   const player = document.getElementById('player');
+  const chatter = document.getElementById('chatterPlayer');
   setButtonsDisabled(true);
   document.getElementById('dlBtn').disabled = true;
 
+  const mySession = ++holdSessionId;
+  holdSessionActive = true;
+
   try {
+    // 1. IMMEDIATELY unlock BOTH audio channels inside user tap gesture (works locked!)
+    const cachedElevator = await getCachedBlob('elevator_music_v26');
     player.loop = true;
-    player.src = createHoldLoopBlobUrl();
-    await player.play().catch(() => {});
-    setupMediaSession('Decrypting Intel...', '77.7 The Buller Broadcast');
+    player.volume = 0.55;
+    player.src = cachedElevator ? URL.createObjectURL(cachedElevator) : createFallbackElevatorUrl();
+    player.play().catch(() => {});
+
+    chatter.src = createSilentPrimeUrl();
+    chatter.play().catch(() => {});
+
+    setupMediaSession('Studio Hold — Getting On Air...', '77.7 The Buller Broadcast');
+    setChatterStatus('♫ Elevator Hold Music • Connecting backstage hot mics...');
+
+    // Fire live pre-show panic chatter concurrently (non-blocking)
+    startElevatorAndLiveChatter(mode, mySession);
 
     let gps = null;
     if (mode === 'drive_home') {
@@ -190,21 +413,15 @@ async function launchBroadcast(mode) {
       gps = await getGpsOptional();
     }
 
-    setStatus('Scanning desks, directing cast & designing custom episode SFX...');
-    const ep = await apiPost({ action: 'generateScript', mode, gps, sfxOverrides: getSfxOverrides() });
+    // 2. Generate full V2.6 script
+    setStatus('Scanning all desks, road feeds & writing broadcast script...');
+    const ep = await apiPost({ action: 'generateScript', mode, gps, budgetOverrides: getBudgetOverrides() });
 
     currentEpisodeTitle = ep.episodeTitle || '77.7 The Buller Broadcast';
     document.getElementById('defconBadge').textContent = ep.defcon?.level || 'BROADCAST LIVE';
+    renderFollowUpActions(ep.followUpActions || []);
 
-    const list = document.getElementById('actionsList');
-    list.innerHTML = '';
-    (ep.followUpActions || []).forEach(a => {
-      const li = document.createElement('li');
-      li.textContent = a.replace(/^\d+\.\s*/, '');
-      list.appendChild(li);
-    });
-    document.getElementById('actionsCard').style.display = (ep.followUpActions?.length) ? 'block' : 'none';
-
+    // 3. Fetch permanent music/SFX + bespoke episode SFX + rotating musical transitions
     const introFile = ep.introMusic || '18_intro_theme_music.mp3';
     const outroFile = ep.outroMusic || '19_outro_theme_music.mp3';
     const neededSfx = [introFile, outroFile];
@@ -213,18 +430,19 @@ async function launchBroadcast(mode) {
       if (l.sfx_after) neededSfx.push(l.sfx_after);
     });
 
-    const customCount = (ep.customEpisodeSfx || []).length;
-    setStatus(customCount
-      ? `Generating ${customCount} new special SFX & loading studio music...`
-      : 'Loading studio music & ElevenLabs SFX...');
+    const newSfxN = (ep.customEpisodeSfx || []).length;
+    const newMusN = (ep.customEpisodeMusic || []).length;
+    setStatus(`Loading studio audio (+${newSfxN} custom SFX, +${newMusN} rotating music)...`);
 
     const sfxResp = await apiPost({
       action: 'getSfxMap',
       filenames: neededSfx,
       customSpecs: ep.customEpisodeSfx || [],
-      sfxBudget: ep.sfxBudget || null
+      customMusicSpecs: ep.customEpisodeMusic || [],
+      budget: ep.budget || null
     });
 
+    // 4. Synthesize expressive Gemini 3.8 studio voices in batches of 5
     const voiceClips = [];
     const batchSize = 5;
     for (let i = 0; i < ep.lines.length; i += batchSize) {
@@ -234,23 +452,46 @@ async function launchBroadcast(mode) {
       voiceClips.push(...res.clips);
     }
 
-    setStatus('Mastering 44.1 kHz broadcast mix...');
-    const mixedBlob = await masterEpisodeWav(ep.lines, voiceClips, sfxResp.sfx || {}, introFile, outroFile);
+    // 5. 44.1 kHz Studio Mastering + Music Ducking + MP3 Encoding
+    setStatus('Mastering 44.1 kHz stereo broadcast mix...');
+    const masteredBuffer = await masterEpisodeAudioBuffer(ep.lines, voiceClips, sfxResp.sfx || {}, introFile, outroFile);
+
+    setStatus('Encoding studio 44.1 kHz MP3...');
+    let finalBlob = await encodeMp3StereoAsync(masteredBuffer, 128, pct => {
+      setStatus(`Encoding studio 44.1 kHz MP3 (${pct}%)...`);
+    });
+    currentBlobExt = finalBlob ? 'mp3' : 'wav';
+    if (!finalBlob) finalBlob = encodeWavStereo(masteredBuffer);
+
+    // 6. Stop Elevator + Backstage Hold Room & Roll Live Broadcast!
+    stopHoldRoom();
 
     if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
-    currentBlobUrl = URL.createObjectURL(mixedBlob);
+    currentBlobUrl = URL.createObjectURL(finalBlob);
 
     player.loop = false;
+    player.volume = 1.0;
     player.src = currentBlobUrl;
     setupMediaSession(currentEpisodeTitle, '77.7 The Buller Broadcast • Doomsday Dave');
     await player.play();
 
-    const sfxNote = sfxResp.generatedCustomCount
-      ? ` (+${sfxResp.generatedCustomCount} custom SFX, ${sfxResp.generatedCustomSeconds}s)`
-      : '';
     document.getElementById('dlBtn').disabled = false;
-    setStatus(`Now Playing: ${currentEpisodeTitle}${sfxNote}`);
+    const extras = [];
+    if (sfxResp.generatedCustomSfx) extras.push(`+${sfxResp.generatedCustomSfx} SFX`);
+    if (sfxResp.generatedCustomMusic) extras.push(`+${sfxResp.generatedCustomMusic} music`);
+    const extraStr = extras.length ? ` (${extras.join(', ')})` : '';
+    setStatus(`Now Playing: ${currentEpisodeTitle}${extraStr}`);
+
+    // 7. Auto-save to Google Drive Archive in background without interrupting playback
+    uploadEpisodeToArchive(finalBlob, currentBlobExt, {
+      episodeTitle: currentEpisodeTitle,
+      mode: mode,
+      defcon: ep.defcon?.level || '',
+      panicScenario: ep.panicScenario || '',
+      followUpActions: ep.followUpActions || []
+    });
   } catch (err) {
+    stopHoldRoom();
     player.pause();
     setStatus('Error: ' + err.message);
   } finally {
@@ -258,6 +499,126 @@ async function launchBroadcast(mode) {
   }
 }
 
+// --- Chunked Private Drive Archive Upload & Playback ---
+async function uploadEpisodeToArchive(blob, ext, meta) {
+  try {
+    setChatterStatus('☁ Saving episode to Drive Archive...');
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    const safeTitle = (meta.episodeTitle || 'Buller_Broadcast').replace(/[^a-z0-9_-]/gi, '_').slice(0, 48);
+    const filename = `${stamp}_${meta.mode}_${safeTitle}.${ext}`;
+    const mimeType = ext === 'mp3' ? 'audio/mpeg' : 'audio/wav';
+    const arr = new Uint8Array(await blob.arrayBuffer());
+    const totalBytes = arr.length;
+
+    const init = await apiPost({ action: 'initArchiveUpload', filename, mimeType, totalBytes, metadata: meta });
+    const chunkSize = 2 * 1024 * 1024; // Exact multiple of 256 KiB required by Drive Resumable API
+    for (let start = 0; start < totalBytes; start += chunkSize) {
+      const end = Math.min(totalBytes - 1, start + chunkSize - 1);
+      const slice = arr.subarray(start, end + 1);
+      const pct = Math.round(((end + 1) / totalBytes) * 100);
+      setChatterStatus(`☁ Saving to Drive Archive (${pct}%)...`);
+      await apiPost({
+        action: 'uploadArchiveChunk',
+        uploadUrl: init.uploadUrl,
+        base64Chunk: uint8ToBase64(slice),
+        start, end, totalBytes, mimeType
+      });
+    }
+    setChatterStatus('✓ Saved to Drive Archive.');
+    refreshArchives();
+  } catch (e) {
+    setChatterStatus('Archive save skipped: ' + e.message);
+  }
+}
+
+async function refreshArchives() {
+  const container = document.getElementById('archiveList');
+  if (!localStorage.getItem('BULLER_SECRET')) return;
+  container.innerHTML = '<div class="small">Loading previous episodes...</div>';
+  try {
+    const res = await apiPost({ action: 'listArchives' });
+    const eps = res.episodes || [];
+    if (!eps.length) {
+      container.innerHTML = '<div class="small">No archived episodes yet — your next broadcast will auto-save here!</div>';
+      return;
+    }
+    container.innerHTML = '';
+    eps.forEach(ep => {
+      const btn = document.createElement('button');
+      btn.className = 'archive-item';
+      const mb = (ep.sizeBytes / (1024 * 1024)).toFixed(1);
+      const modeLabel = ep.mode === 'drive_home' ? 'Drive-Home' : (ep.mode === 'midday' ? 'Midday' : 'Morning');
+      btn.innerHTML = `
+        <div>
+          <div class="archive-title">${escapeHtml(ep.episodeTitle)}</div>
+          <div class="archive-meta">${escapeHtml(ep.dateLabel)} • ${modeLabel} • ${mb} MB${ep.defcon ? ' • ' + escapeHtml(ep.defcon) : ''}</div>
+        </div>
+        <span style="color:#f59e0b;font-weight:700">▶</span>
+      `;
+      btn.onclick = () => playArchivedEpisode(ep);
+      container.appendChild(btn);
+    });
+  } catch (e) {
+    container.innerHTML = `<div class="small">Could not load archive: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
+async function playArchivedEpisode(ep) {
+  stopHoldRoom();
+  const player = document.getElementById('player');
+  setButtonsDisabled(true);
+  document.getElementById('dlBtn').disabled = true;
+
+  try {
+    const total = Number(ep.sizeBytes) || 0;
+    const chunkSize = 3 * 1024 * 1024;
+    const parts = [];
+    let loaded = 0;
+
+    while (loaded < total) {
+      const end = Math.min(total - 1, loaded + chunkSize - 1);
+      const pct = Math.round(((end + 1) / total) * 100);
+      setStatus(`Loading archived episode (${pct}%)...`);
+      const chunk = await apiPost({ action: 'downloadArchiveChunk', fileId: ep.fileId, start: loaded, end });
+      const bin = atob(chunk.base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      parts.push(bytes);
+      loaded += bytes.length;
+      if (!bytes.length) break;
+    }
+
+    const mime = ep.mimeType || (ep.name.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg');
+    const blob = new Blob(parts, { type: mime });
+    currentBlobExt = mime.includes('wav') ? 'wav' : 'mp3';
+    currentEpisodeTitle = ep.episodeTitle || '77.7_Buller_Broadcast';
+
+    if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
+    currentBlobUrl = URL.createObjectURL(blob);
+
+    document.getElementById('defconBadge').textContent = ep.defcon || 'ARCHIVED EPISODE';
+    renderFollowUpActions(ep.followUpActions || []);
+
+    player.loop = false;
+    player.volume = 1.0;
+    player.src = currentBlobUrl;
+    setupMediaSession(currentEpisodeTitle, `77.7 Archive • ${ep.dateLabel}`);
+    await player.play();
+
+    document.getElementById('dlBtn').disabled = false;
+    setStatus(`Playing Archive: ${currentEpisodeTitle} (${ep.dateLabel})`);
+  } catch (e) {
+    setStatus('Archive playback error: ' + e.message);
+  } finally {
+    setButtonsDisabled(false);
+  }
+}
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+
+// --- 44.1 kHz Studio Audio Mastering Engine ---
 async function decodeB64Audio(ctx, base64) {
   const bin = atob(base64);
   const bytes = new Uint8Array(bin.length);
@@ -281,7 +642,7 @@ function createCleanRoomImpulse(ctx, seconds = 0.28) {
   return impulse;
 }
 
-async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile) {
+async function masterEpisodeAudioBuffer(lines, voiceClips, sfxMap, introFile, outroFile) {
   const sampleRate = 44100;
   const decodeCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate });
   const sfxBuffers = {};
@@ -296,7 +657,7 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
 
   const introBuf = sfxBuffers[introFile] || null;
   const outroBuf = sfxBuffers[outroFile] || null;
-  const isDeskTrans = fn => /desk_trans_|desk_transition_bed/i.test(String(fn || ''));
+  const isNewsTrans = fn => /news_trans_|desk_trans_|desk_transition_bed|rot_music_/i.test(String(fn || ''));
 
   const events = [];
   let cursor = introBuf ? Math.min(4.2, introBuf.duration * 0.4) : 0.15;
@@ -310,10 +671,10 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
 
     if (line.sfx_before && sfxBuffers[line.sfx_before] && line.sfx_before !== introFile && line.sfx_before !== outroFile) {
       const sBuf = sfxBuffers[line.sfx_before];
-      if (isDeskTrans(line.sfx_before)) {
-        // Quick, subtle desk-entry transition: capped at 1.25s, soft gain, tight voice entry over tail
-        const dur = Math.min(1.25, sBuf.duration);
-        events.push({ buf: sBuf, start: cursor, fx: 'desk_transition', maxDur: dur });
+      if (isNewsTrans(line.sfx_before)) {
+        // Quick, crisp, low-volume musical newscast transition (-9 dB, capped at 2.4s)
+        const dur = Math.min(2.4, sBuf.duration);
+        events.push({ buf: sBuf, start: cursor, fx: 'news_transition', maxDur: dur });
         cursor += dur * 0.72;
       } else {
         events.push({ buf: sBuf, start: cursor, fx: 'sfx' });
@@ -450,12 +811,12 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
       lpf.connect(convolver);
       convolver.connect(wetGain).connect(masterComp);
       src.start(ev.start);
-    } else if (ev.fx === 'desk_transition') {
-      // Soft (-9 dB under voices), quick, tidy fade-out
+    } else if (ev.fx === 'news_transition') {
+      // Soft (-9 dB under voices), crisp musical newscast transition with smooth tail fade
       const g = offline.createGain();
-      const dur = ev.maxDur || Math.min(1.25, ev.buf.duration);
-      g.gain.setValueAtTime(0.34, ev.start);
-      g.gain.setValueAtTime(0.34, ev.start + Math.max(0.05, dur - 0.20));
+      const dur = ev.maxDur || Math.min(2.4, ev.buf.duration);
+      g.gain.setValueAtTime(0.36, ev.start);
+      g.gain.setValueAtTime(0.36, ev.start + Math.max(0.1, dur - 0.35));
       g.gain.linearRampToValueAtTime(0.0001, ev.start + dur);
       src.connect(g).connect(masterComp);
       src.start(ev.start, 0, dur);
@@ -472,7 +833,48 @@ async function masterEpisodeWav(lines, voiceClips, sfxMap, introFile, outroFile)
 
   const rendered = await offline.startRendering();
   decodeCtx.close();
-  return encodeWavStereo(rendered);
+  return rendered;
+}
+
+async function encodeMp3StereoAsync(audioBuffer, kbps = 128, onProgress = null) {
+  try {
+    if (!window.lamejs || !window.lamejs.Mp3Encoder) return null;
+    const sr = audioBuffer.sampleRate;
+    const L = audioBuffer.getChannelData(0);
+    const R = audioBuffer.numberOfChannels > 1 ? audioBuffer.getChannelData(1) : L;
+    const enc = new window.lamejs.Mp3Encoder(2, sr, kbps);
+    const blockSize = 1152;
+    const leftInt = new Int16Array(blockSize);
+    const rightInt = new Int16Array(blockSize);
+    const chunks = [];
+    let blocksSinceYield = 0;
+
+    for (let i = 0; i < L.length; i += blockSize) {
+      const len = Math.min(blockSize, L.length - i);
+      const lSlice = (len === blockSize) ? leftInt : new Int16Array(len);
+      const rSlice = (len === blockSize) ? rightInt : new Int16Array(len);
+      for (let j = 0; j < len; j++) {
+        const sL = Math.max(-1, Math.min(1, L[i + j]));
+        const sR = Math.max(-1, Math.min(1, R[i + j]));
+        lSlice[j] = sL < 0 ? sL * 0x8000 : sL * 0x7FFF;
+        rSlice[j] = sR < 0 ? sR * 0x8000 : sR * 0x7FFF;
+      }
+      const mp3buf = enc.encodeBuffer(lSlice, rSlice);
+      if (mp3buf.length > 0) chunks.push(new Uint8Array(mp3buf));
+
+      if (++blocksSinceYield >= 800) {
+        blocksSinceYield = 0;
+        if (onProgress) onProgress(Math.min(99, Math.round((i / L.length) * 100)));
+        await sleep(0);
+      }
+    }
+    const endBuf = enc.flush();
+    if (endBuf.length > 0) chunks.push(new Uint8Array(endBuf));
+    if (onProgress) onProgress(100);
+    return new Blob(chunks, { type: 'audio/mpeg' });
+  } catch (e) {
+    return null;
+  }
 }
 
 function encodeWavStereo(audioBuffer) {
@@ -516,7 +918,7 @@ function downloadEpisode() {
   if (!currentBlobUrl) return;
   const a = document.createElement('a');
   a.href = currentBlobUrl;
-  a.download = currentEpisodeTitle.replace(/[^a-z0-9_-]/gi, '_') + '.wav';
+  a.download = currentEpisodeTitle.replace(/[^a-z0-9_-]/gi, '_') + '.' + currentBlobExt;
   a.click();
 }
 </script>
