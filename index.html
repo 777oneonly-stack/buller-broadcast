@@ -29,8 +29,16 @@
     audio { width:100%; margin-top:10px; }
     .actions-row { display:flex; gap:10px; margin-top:10px; }
     .btn-sm { flex:1; padding:10px; border-radius:8px; border:1px solid #30363d; background:#21262d; color:#fff; font-weight:600; cursor:pointer; font-size:0.86rem; }
-    .todo { padding-left:18px; margin:8px 0 0; line-height:1.5; font-size:0.92rem; }
     .small { font-size:0.78rem; color:var(--muted); }
+    .action-list { margin-top:10px; display:grid; gap:8px; }
+    .action-btn { width:100%; text-align:left; padding:11px 12px; border-radius:10px; border:1px solid #30363d; background:#0d1117; color:var(--text); cursor:pointer; display:flex; flex-direction:column; gap:5px; }
+    .action-btn:hover:not(:disabled) { border-color:var(--gold); }
+    .action-btn.added { border-color:#15803d; background:#052e16; opacity:0.92; cursor:default; }
+    .action-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; font-weight:600; font-size:0.9rem; }
+    .dest-pill { display:inline-block; padding:3px 8px; border-radius:999px; font-size:0.73rem; font-weight:700; width:fit-content; }
+    .pill-cal  { background:#1e3a8a; color:#bfdbfe; }
+    .pill-task { background:#14532d; color:#bbf7d0; }
+    .pill-done { background:#166534; color:#dcfce7; }
     .archive-list { margin-top:10px; max-height:260px; overflow-y:auto; display:grid; gap:8px; }
     .archive-item { width:100%; text-align:left; padding:10px 12px; border-radius:9px; border:1px solid #30363d; background:#0d1117; color:var(--text); cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px; }
     .archive-item:hover { border-color:var(--gold); }
@@ -41,12 +49,12 @@
 <body>
   <div class="hdr">
     <h1>77.7 THE BULLER BROADCAST</h1>
-    <div class="badge" id="defconBadge">V2.6 STUDIO • ARCHIVE + LIVE HOLD</div>
+    <div class="badge" id="defconBadge">V2.7 STUDIO • CHURCH + 1-TAP TASKS</div>
   </div>
 
   <div class="grid">
     <button class="mode morning" onclick="launchBroadcast('morning')">
-      <span>Morning Broadcast<br><span class="small" style="color:#fecaca">All desks & segments (shuffled) + Theology Deep Dive</span></span>
+      <span>Morning Broadcast<br><span class="small" style="color:#fecaca">All desks incl. Church Update + Pastor Arphaxad Deep Dive</span></span>
       <span>▶</span>
     </button>
     <button class="mode midday" onclick="launchBroadcast('midday')">
@@ -77,7 +85,7 @@
   </div>
 
   <div class="card">
-    <div class="status" id="statusText">Tap any mode — elevator music & backstage chaos play immediately so you can lock your phone.</div>
+    <div class="status" id="statusText">Tap any mode — elevator music, rotating hot-mic vault &amp; spoken % updates run hands-free while loading.</div>
     <div class="chatter-banner" id="chatterText"></div>
     <audio id="player" controls playsinline></audio>
     <audio id="chatterPlayer" playsinline style="display:none"></audio>
@@ -88,8 +96,11 @@
   </div>
 
   <div class="card" id="actionsCard" style="display:none">
-    <strong>Follow-Up Actions</strong>
-    <ol class="todo" id="actionsList"></ol>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong>Follow-Up Actions (Tap to Add)</strong>
+      <span class="small">Destination shown before tap</span>
+    </div>
+    <div class="action-list" id="actionsList"></div>
   </div>
 
   <div class="card">
@@ -111,6 +122,13 @@ let currentBlobExt = 'mp3';
 let currentEpisodeTitle = '77.7_Buller_Broadcast';
 let holdSessionActive = false;
 let holdSessionId = 0;
+
+// Shared live hold-room state for spoken % milestones & growing hot-mic vault
+let currentBuildPct = 0;
+let lastSpokenMilestone = 0;
+let progressClipBlobs = {};   // { 10: Blob, 20: Blob, ... }
+let priorityVoiceQueue = [];  // Spoken % updates cut to front cleanly
+let regularVoiceQueue = [];   // Mix of freshly generated + cached vault clips
 
 // --- Preferences ---
 (function loadPrefs() {
@@ -153,6 +171,21 @@ function setSecret() {
 function setStatus(msg) { document.getElementById('statusText').textContent = msg; }
 function setChatterStatus(msg) { document.getElementById('chatterText').textContent = msg; }
 function setButtonsDisabled(flag) { document.querySelectorAll('button.mode').forEach(b => b.disabled = flag); }
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function updateBuildProgress(pct, label) {
+  currentBuildPct = Math.max(currentBuildPct, Math.min(99, Math.round(pct)));
+  if (label) setStatus(`${label} (${currentBuildPct}%)`);
+  const bucket = Math.floor(currentBuildPct / 10) * 10;
+  if (bucket >= 10 && bucket <= 90 && bucket > lastSpokenMilestone) {
+    lastSpokenMilestone = bucket;
+    const blob = progressClipBlobs[String(bucket)];
+    if (blob && holdSessionActive) {
+      // Keep only the most recent pending % announcement so it never lags behind
+      priorityVoiceQueue = [{ speaker: `Progress Check (${bucket}%)`, blob }];
+    }
+  }
+}
 
 async function apiPost(payload, retries = 2) {
   payload.secret = getSecret();
@@ -176,9 +209,7 @@ async function apiPost(payload, retries = 2) {
   throw lastErr;
 }
 
-function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-
-// --- Tiny IndexedDB Cache for Instant ElevenLabs Elevator Music ---
+// --- IndexedDB Cache for Instant ElevenLabs Elevator Music ---
 function openAudioCacheDb() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open('BullerAudioCacheV1', 1);
@@ -210,12 +241,10 @@ async function setCachedBlob(key, blob) {
   } catch (e) {}
 }
 
-/** Tiny 0.05s silent WAV to unlock Android autoplay on Channel 2 (chatterPlayer) */
 function createSilentPrimeUrl() {
   return URL.createObjectURL(encodeWavMono(new Float32Array(2205), 44100));
 }
 
-/** Smooth synthesized fallback lounge chord loop (used only until ElevenLabs elevator MP3 caches) */
 function createFallbackElevatorUrl() {
   const sr = 22050, secs = 6, len = sr * secs;
   const buf = new Float32Array(len);
@@ -268,27 +297,113 @@ function setupMediaSession(title, artist) {
   navigator.mediaSession.setActionHandler('seekforward', () => { player.currentTime = Math.min(player.duration || 0, player.currentTime + 15); });
 }
 
+// --- Clickable Numbered Follow-Up Actions (Clear Destination Before Tap) ---
+function normalizeFollowUp(raw) {
+  if (raw && typeof raw === 'object') {
+    return {
+      title: String(raw.title || '').trim(),
+      destination_type: String(raw.destination_type || 'task').toLowerCase() === 'calendar' ? 'calendar' : 'task',
+      destination_name: String(raw.destination_name || (raw.destination_type === 'calendar' ? 'Primary Calendar' : 'My Tasks')).trim(),
+      due_date: String(raw.due_date || '').trim(),
+      start_iso: String(raw.start_iso || '').trim(),
+      end_iso: String(raw.end_iso || '').trim(),
+      all_day: Boolean(raw.all_day),
+      notes: String(raw.notes || '').trim()
+    };
+  }
+  return {
+    title: String(raw || '').replace(/^\d+\.\s*/, '').trim(),
+    destination_type: 'task',
+    destination_name: 'My Tasks',
+    due_date: '',
+    start_iso: '',
+    end_iso: '',
+    all_day: false,
+    notes: ''
+  };
+}
+
+function formatDestinationBadge(item) {
+  if (item.destination_type === 'calendar') {
+    let when = 'All Day';
+    if (!item.all_day && item.start_iso) {
+      const m = item.start_iso.match(/(\d{4}-\d{2}-\d{2})[T\s](\d{2}):(\d{2})/);
+      if (m) {
+        const hh = Number(m[2]), mm = m[3];
+        const ampm = hh >= 12 ? 'PM' : 'AM';
+        const h12 = (hh % 12) || 12;
+        when = `${m[1]} • ${h12}:${mm} ${ampm}`;
+      } else {
+        when = item.start_iso;
+      }
+    } else if (item.due_date) {
+      when = `${item.due_date} (All Day)`;
+    }
+    return { cls: 'pill-cal', label: `📅 Add to Calendar: ${item.destination_name} • ${when}` };
+  }
+  const due = item.due_date ? ` • Due ${item.due_date}` : '';
+  return { cls: 'pill-task', label: `☑ Add to Tasks: ${item.destination_name}${due}` };
+}
+
 function renderFollowUpActions(actions) {
-  const list = document.getElementById('actionsList');
-  list.innerHTML = '';
-  (actions || []).forEach(a => {
-    const li = document.createElement('li');
-    li.textContent = String(a).replace(/^\d+\.\s*/, '');
-    list.appendChild(li);
+  const container = document.getElementById('actionsList');
+  container.innerHTML = '';
+  const items = (actions || []).map(normalizeFollowUp).filter(x => x.title);
+
+  items.forEach((item, idx) => {
+    const badge = formatDestinationBadge(item);
+    const btn = document.createElement('button');
+    btn.className = 'action-btn';
+    btn.innerHTML = `
+      <div class="action-top">
+        <span>${idx + 1}. ${escapeHtml(item.title)}</span>
+        <span class="small" style="color:#f59e0b;white-space:nowrap">+ Add</span>
+      </div>
+      <span class="dest-pill ${badge.cls}">${escapeHtml(badge.label)}</span>
+      ${item.notes ? `<div class="small">${escapeHtml(item.notes)}</div>` : ''}
+    `;
+
+    btn.onclick = async () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      const pill = btn.querySelector('.dest-pill');
+      const origText = pill.textContent;
+      pill.textContent = '⏳ Adding...';
+      try {
+        const res = await apiPost({ action: 'addFollowUpAction', item });
+        btn.classList.add('added');
+        pill.className = 'dest-pill pill-done';
+        pill.textContent = `✓ Added to ${res.destinationSummary || item.destination_name}`;
+        btn.querySelector('.action-top span:last-child').textContent = '✓';
+      } catch (e) {
+        btn.disabled = false;
+        pill.textContent = `⚠ Failed (${e.message}) — Tap to retry`;
+        setTimeout(() => { if (!btn.classList.contains('added')) pill.textContent = origText; }, 4000);
+      }
+    };
+    container.appendChild(btn);
   });
-  document.getElementById('actionsCard').style.display = (actions && actions.length) ? 'block' : 'none';
+
+  document.getElementById('actionsCard').style.display = items.length ? 'block' : 'none';
 }
 
 /**
- * Dual-Audio Hold Room:
+ * Dual-Audio Hold Room (V2.7):
  * Channel 1 (player): Loops ElevenLabs elevator music softly.
- * Channel 2 (chatterPlayer): Plays freshly generated Dave/cast pre-show panic & hot-mic lines on top!
+ * Channel 2 (chatterPlayer): Rotates Drive-cached Hot-Mic Vault clips + 3 brand-new
+ * generated hot-mic clips + hands-free spoken ~10% progress check-ins!
  */
-async function startElevatorAndLiveChatter(mode, sessionId) {
+async function startElevatorAndHotMicVault(mode, sessionId) {
   const player = document.getElementById('player');
   const chatter = document.getElementById('chatterPlayer');
 
-  // Upgrade Channel 1 to real ElevenLabs elevator music if not already cached
+  currentBuildPct = 0;
+  lastSpokenMilestone = 0;
+  progressClipBlobs = {};
+  priorityVoiceQueue = [];
+  regularVoiceQueue = [];
+
+  // 1. Upgrade Channel 1 to ElevenLabs Elevator Music if not cached yet
   (async () => {
     let elevBlob = await getCachedBlob('elevator_music_v26');
     if (!elevBlob) {
@@ -299,80 +414,95 @@ async function startElevatorAndLiveChatter(mode, sessionId) {
       } catch (e) { return; }
     }
     if (!holdSessionActive || holdSessionId !== sessionId) return;
-    const url = URL.createObjectURL(elevBlob);
-    player.src = url;
+    player.src = URL.createObjectURL(elevBlob);
     player.loop = true;
     player.volume = 0.55;
     await player.play().catch(() => {});
   })();
 
-  // Generate & stream live backstage panic / hot-mic snippets over Channel 2
-  try {
-    const banterResp = await apiPost({ action: 'generatePreShowBanter', mode }, 1);
-    const snippets = banterResp.lines || [];
-    if (!snippets.length || !holdSessionActive || holdSessionId !== sessionId) return;
+  // 2. Load shuffled cached vault clips + spoken % clips IMMEDIATELY (zero TTS wait!)
+  (async () => {
+    try {
+      const vault = await apiPost({ action: 'getHotMicVault' }, 1);
+      if (!holdSessionActive || holdSessionId !== sessionId) return;
 
-    const clipQueue = [];
-    let fetchingDone = false;
-
-    // Background producer: synthesize 2 snippets at a time so first voice hits within seconds!
-    (async () => {
-      for (let i = 0; i < snippets.length; i += 2) {
-        if (!holdSessionActive || holdSessionId !== sessionId) break;
-        try {
-          const batch = snippets.slice(i, i + 2);
-          const tts = await apiPost({ action: 'ttsBatch', lines: batch }, 1);
-          tts.clips.forEach((clip, idx) => {
-            clipQueue.push({
-              speaker: batch[idx].speaker || 'Backstage Hot Mic',
-              blob: b64ToBlob(clip.base64, clip.mime || 'audio/wav')
-            });
-          });
-        } catch (e) {}
-      }
-      fetchingDone = true;
-    })();
-
-    // Playback consumer: duck elevator music during each hot-mic outburst, then swell back up
-    let played = [];
-    while (holdSessionActive && holdSessionId === sessionId) {
-      let nextItem = clipQueue.shift();
-      if (!nextItem && fetchingDone && played.length) {
-        // Loop collected backstage clips gently if generation takes extra long
-        nextItem = played[Math.floor(Math.random() * played.length)];
-      }
-      if (!nextItem) {
-        await sleep(500);
-        continue;
-      }
-      if (!played.includes(nextItem)) played.push(nextItem);
-      if (!holdSessionActive || holdSessionId !== sessionId) break;
-
-      setChatterStatus(`🎙 Hot Mic (${nextItem.speaker})...`);
-      player.volume = 0.18; // Duck elevator music smoothly under backstage voice
-      const clipUrl = URL.createObjectURL(nextItem.blob);
-      await new Promise(resolve => {
-        chatter.onended = resolve;
-        chatter.onerror = resolve;
-        chatter.src = clipUrl;
-        chatter.volume = 0.92;
-        chatter.play().catch(resolve);
+      Object.entries(vault.progressClips || {}).forEach(([pct, clip]) => {
+        progressClipBlobs[pct] = b64ToBlob(clip.base64, clip.mime || 'audio/wav');
       });
-      URL.revokeObjectURL(clipUrl);
 
-      if (!holdSessionActive || holdSessionId !== sessionId) break;
-      player.volume = 0.55; // Swell elevator music back up between snippets
-      setChatterStatus('♫ Studio Hold Music...');
-      await sleep(3800 + Math.random() * 2600);
+      (vault.cachedClips || []).forEach(c => {
+        regularVoiceQueue.push({
+          speaker: c.speaker || 'Hot-Mic Vault',
+          blob: b64ToBlob(c.base64, c.mime || 'audio/wav')
+        });
+      });
+    } catch (e) {}
+  })();
+
+  // 3. Concurrently generate 3 BRAND-NEW hot-mic clips & splice them into the live queue!
+  (async () => {
+    try {
+      const fresh = await apiPost({ action: 'generateFreshHotMicBatch', mode }, 1);
+      if (!holdSessionActive || holdSessionId !== sessionId) return;
+      (fresh.freshClips || []).forEach(c => {
+        // Splice fresh new clips near the front so you always hear new ones mixed with classics
+        regularVoiceQueue.splice(Math.min(1, regularVoiceQueue.length), 0, {
+          speaker: `NEW • ${c.speaker || 'Backstage Hot Mic'}`,
+          blob: b64ToBlob(c.base64, c.mime || 'audio/wav')
+        });
+      });
+    } catch (e) {}
+  })();
+
+  // 4. Playback consumer loop: ducks elevator music smoothly for every voice & % milestone
+  const playedHistory = [];
+  while (holdSessionActive && holdSessionId === sessionId) {
+    let nextItem = priorityVoiceQueue.shift() || regularVoiceQueue.shift();
+
+    if (!nextItem && playedHistory.length) {
+      // Only recycle after exhausting all fresh + vault clips for this session
+      const reshuffled = playedHistory.splice(0, playedHistory.length);
+      for (let i = reshuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = reshuffled[i]; reshuffled[i] = reshuffled[j]; reshuffled[j] = tmp;
+      }
+      regularVoiceQueue.push(...reshuffled);
+      nextItem = regularVoiceQueue.shift();
     }
-  } catch (e) {
-    // Elevator music keeps looping smoothly even if backstage banter fails
+
+    if (!nextItem) {
+      await sleep(500);
+      continue;
+    }
+
+    const isProgress = String(nextItem.speaker || '').startsWith('Progress Check');
+    if (!isProgress) playedHistory.push(nextItem);
+    if (!holdSessionActive || holdSessionId !== sessionId) break;
+
+    setChatterStatus(`🎙 ${nextItem.speaker}...`);
+    player.volume = 0.16; // Duck elevator music smoothly under backstage voice
+    const clipUrl = URL.createObjectURL(nextItem.blob);
+    await new Promise(resolve => {
+      chatter.onended = resolve;
+      chatter.onerror = resolve;
+      chatter.src = clipUrl;
+      chatter.volume = 0.94;
+      chatter.play().catch(resolve);
+    });
+    URL.revokeObjectURL(clipUrl);
+
+    if (!holdSessionActive || holdSessionId !== sessionId) break;
+    player.volume = 0.55; // Swell elevator music back up
+    setChatterStatus(`♫ Elevator Hold Music (${currentBuildPct}% loaded)...`);
+    await sleep(3400 + Math.random() * 2400);
   }
 }
 
 function stopHoldRoom() {
   holdSessionActive = false;
   holdSessionId++;
+  priorityVoiceQueue = [];
+  regularVoiceQueue = [];
   const player = document.getElementById('player');
   const chatter = document.getElementById('chatterPlayer');
   try { chatter.pause(); chatter.removeAttribute('src'); chatter.load(); } catch (e) {}
@@ -391,7 +521,7 @@ async function launchBroadcast(mode) {
   holdSessionActive = true;
 
   try {
-    // 1. IMMEDIATELY unlock BOTH audio channels inside user tap gesture (works locked!)
+    // 1. Unlock BOTH audio channels immediately on tap (works with screen locked!)
     const cachedElevator = await getCachedBlob('elevator_music_v26');
     player.loop = true;
     player.volume = 0.55;
@@ -402,19 +532,18 @@ async function launchBroadcast(mode) {
     chatter.play().catch(() => {});
 
     setupMediaSession('Studio Hold — Getting On Air...', '77.7 The Buller Broadcast');
-    setChatterStatus('♫ Elevator Hold Music • Connecting backstage hot mics...');
+    setChatterStatus('♫ Elevator Hold Music • Opening Hot-Mic Vault...');
 
-    // Fire live pre-show panic chatter concurrently (non-blocking)
-    startElevatorAndLiveChatter(mode, mySession);
+    startElevatorAndHotMicVault(mode, mySession);
 
     let gps = null;
     if (mode === 'drive_home') {
-      setStatus('Locking GPS coordinates for convoy route home...');
+      updateBuildProgress(5, 'Locking GPS coordinates for convoy route home');
       gps = await getGpsOptional();
     }
 
-    // 2. Generate full V2.6 script
-    setStatus('Scanning all desks, road feeds & writing broadcast script...');
+    // 2. Generate full V2.7 script
+    updateBuildProgress(10, 'Scanning all desks, Church Update, road feeds & writing script');
     const ep = await apiPost({ action: 'generateScript', mode, gps, budgetOverrides: getBudgetOverrides() });
 
     currentEpisodeTitle = ep.episodeTitle || '77.7 The Buller Broadcast';
@@ -432,7 +561,7 @@ async function launchBroadcast(mode) {
 
     const newSfxN = (ep.customEpisodeSfx || []).length;
     const newMusN = (ep.customEpisodeMusic || []).length;
-    setStatus(`Loading studio audio (+${newSfxN} custom SFX, +${newMusN} rotating music)...`);
+    updateBuildProgress(24, `Loading studio audio (+${newSfxN} SFX, +${newMusN} music)`);
 
     const sfxResp = await apiPost({
       action: 'getSfxMap',
@@ -442,28 +571,31 @@ async function launchBroadcast(mode) {
       budget: ep.budget || null
     });
 
-    // 4. Synthesize expressive Gemini 3.8 studio voices in batches of 5
+    // 4. Synthesize expressive Gemini 3.8 studio voices (maps 35% -> 85%)
     const voiceClips = [];
     const batchSize = 5;
+    const totalLines = Math.max(1, ep.lines.length);
     for (let i = 0; i < ep.lines.length; i += batchSize) {
-      setStatus(`Recording expressive studio cast (${Math.min(i + batchSize, ep.lines.length)} / ${ep.lines.length})...`);
+      const done = Math.min(i + batchSize, ep.lines.length);
+      const pct = 35 + Math.round((i / totalLines) * 50);
+      updateBuildProgress(pct, `Recording studio cast (${done} / ${ep.lines.length})`);
       const batch = ep.lines.slice(i, i + batchSize);
       const res = await apiPost({ action: 'ttsBatch', lines: batch });
       voiceClips.push(...res.clips);
     }
 
-    // 5. 44.1 kHz Studio Mastering + Music Ducking + MP3 Encoding
-    setStatus('Mastering 44.1 kHz stereo broadcast mix...');
+    // 5. 44.1 kHz Studio Mastering + MP3 Encoding (85% -> 98%)
+    updateBuildProgress(88, 'Mastering 44.1 kHz stereo broadcast mix');
     const masteredBuffer = await masterEpisodeAudioBuffer(ep.lines, voiceClips, sfxResp.sfx || {}, introFile, outroFile);
 
-    setStatus('Encoding studio 44.1 kHz MP3...');
+    updateBuildProgress(92, 'Encoding studio 44.1 kHz MP3');
     let finalBlob = await encodeMp3StereoAsync(masteredBuffer, 128, pct => {
-      setStatus(`Encoding studio 44.1 kHz MP3 (${pct}%)...`);
+      updateBuildProgress(92 + Math.round(pct * 0.07), `Encoding studio 44.1 kHz MP3 (${pct}%)`);
     });
     currentBlobExt = finalBlob ? 'mp3' : 'wav';
     if (!finalBlob) finalBlob = encodeWavStereo(masteredBuffer);
 
-    // 6. Stop Elevator + Backstage Hold Room & Roll Live Broadcast!
+    // 6. Stop Hold Room & Roll Live Broadcast!
     stopHoldRoom();
 
     if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
@@ -482,7 +614,7 @@ async function launchBroadcast(mode) {
     const extraStr = extras.length ? ` (${extras.join(', ')})` : '';
     setStatus(`Now Playing: ${currentEpisodeTitle}${extraStr}`);
 
-    // 7. Auto-save to Google Drive Archive in background without interrupting playback
+    // 7. Auto-save to Google Drive Archive in background
     uploadEpisodeToArchive(finalBlob, currentBlobExt, {
       episodeTitle: currentEpisodeTitle,
       mode: mode,
@@ -511,7 +643,7 @@ async function uploadEpisodeToArchive(blob, ext, meta) {
     const totalBytes = arr.length;
 
     const init = await apiPost({ action: 'initArchiveUpload', filename, mimeType, totalBytes, metadata: meta });
-    const chunkSize = 2 * 1024 * 1024; // Exact multiple of 256 KiB required by Drive Resumable API
+    const chunkSize = 2 * 1024 * 1024;
     for (let start = 0; start < totalBytes; start += chunkSize) {
       const end = Math.min(totalBytes - 1, start + chunkSize - 1);
       const slice = arr.subarray(start, end + 1);
@@ -672,7 +804,6 @@ async function masterEpisodeAudioBuffer(lines, voiceClips, sfxMap, introFile, ou
     if (line.sfx_before && sfxBuffers[line.sfx_before] && line.sfx_before !== introFile && line.sfx_before !== outroFile) {
       const sBuf = sfxBuffers[line.sfx_before];
       if (isNewsTrans(line.sfx_before)) {
-        // Quick, crisp, low-volume musical newscast transition (-9 dB, capped at 2.4s)
         const dur = Math.min(2.4, sBuf.duration);
         events.push({ buf: sBuf, start: cursor, fx: 'news_transition', maxDur: dur });
         cursor += dur * 0.72;
@@ -699,7 +830,6 @@ async function masterEpisodeAudioBuffer(lines, voiceClips, sfxMap, introFile, ou
   const offline = new OfflineAudioContext(2, Math.ceil(totalSec * sampleRate), sampleRate);
   const roomIR = createCleanRoomImpulse(offline, 0.28);
 
-  // Master Broadcast Bus
   const masterComp = offline.createDynamicsCompressor();
   masterComp.threshold.value = -10;
   masterComp.knee.value = 10;
@@ -711,7 +841,6 @@ async function masterEpisodeAudioBuffer(lines, voiceClips, sfxMap, introFile, ou
   masterOut.gain.value = 1.05;
   masterComp.connect(masterOut).connect(offline.destination);
 
-  // Studio Voice Channel Strip
   const voiceHPF = offline.createBiquadFilter();
   voiceHPF.type = 'highpass';
   voiceHPF.frequency.value = 85;
@@ -742,7 +871,6 @@ async function masterEpisodeAudioBuffer(lines, voiceClips, sfxMap, introFile, ou
   voicePresence.connect(voiceComp);
   voiceComp.connect(voiceMakeup).connect(masterComp);
 
-  // Intro Theme Music
   if (introBuf) {
     const src = offline.createBufferSource();
     src.buffer = introBuf;
@@ -764,7 +892,6 @@ async function masterEpisodeAudioBuffer(lines, voiceClips, sfxMap, introFile, ou
     src.start(0);
   }
 
-  // Outro Theme Music
   if (outroBuf) {
     const src = offline.createBufferSource();
     src.buffer = outroBuf;
@@ -812,7 +939,6 @@ async function masterEpisodeAudioBuffer(lines, voiceClips, sfxMap, introFile, ou
       convolver.connect(wetGain).connect(masterComp);
       src.start(ev.start);
     } else if (ev.fx === 'news_transition') {
-      // Soft (-9 dB under voices), crisp musical newscast transition with smooth tail fade
       const g = offline.createGain();
       const dur = ev.maxDur || Math.min(2.4, ev.buf.duration);
       g.gain.setValueAtTime(0.36, ev.start);
