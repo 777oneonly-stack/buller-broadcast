@@ -11,9 +11,12 @@
     :root { --bg:#0d1117; --card:#161b22; --accent:#dc2626; --gold:#f59e0b; --text:#f3f4f6; --muted:#9ca3af; }
     * { box-sizing:border-box; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
     body { margin:0; background:var(--bg); color:var(--text); padding:16px; max-width:620px; margin:auto; }
-    .hdr { text-align:center; border-bottom:1px solid #30363d; padding-bottom:12px; margin-bottom:16px; }
+    .hdr { text-align:center; border-bottom:1px solid #30363d; padding-bottom:12px; margin-bottom:14px; }
     .hdr h1 { margin:0; font-size:1.35rem; letter-spacing:0.5px; }
-    .badge { display:inline-block; margin-top:6px; padding:4px 10px; border-radius:999px; font-size:0.78rem; font-weight:700; background:#27272a; color:var(--gold); }
+    .badge { display:inline-block; margin-top:6px; padding:4px 10px; border-radius:999px; font-size:0.76rem; font-weight:700; background:#27272a; color:var(--gold); }
+    .top-nav { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+    .nav-btn { padding:12px; border-radius:11px; border:1px solid #30363d; background:var(--card); color:var(--text); font-weight:700; font-size:0.9rem; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; }
+    .nav-btn:hover { border-color:var(--gold); }
     .grid { display:grid; gap:12px; margin-bottom:14px; }
     button.mode { width:100%; padding:16px; border:none; border-radius:12px; font-size:1.05rem; font-weight:700; color:#fff; cursor:pointer; text-align:left; display:flex; justify-content:space-between; align-items:center; }
     .morning { background:linear-gradient(135deg,#b91c1c,#7f1d1d); }
@@ -21,15 +24,14 @@
     .home    { background:linear-gradient(135deg,#1d4ed8,#1e3a8a); }
     button:disabled { opacity:0.45; cursor:not-allowed; }
     .card { background:var(--card); border:1px solid #30363d; border-radius:12px; padding:14px; margin-bottom:14px; }
-    .sfx-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
-    .sfx-row label { display:block; font-size:0.75rem; color:var(--muted); margin-bottom:4px; }
-    .sfx-row input { width:100%; padding:8px 10px; border-radius:8px; border:1px solid #30363d; background:#0d1117; color:var(--text); font-size:0.9rem; }
     .status { font-size:0.9rem; color:var(--gold); min-height:22px; }
     .chatter-banner { font-size:0.78rem; color:#93c5fd; margin-top:4px; min-height:16px; }
     audio { width:100%; margin-top:10px; }
     .actions-row { display:flex; gap:10px; margin-top:10px; }
     .btn-sm { flex:1; padding:10px; border-radius:8px; border:1px solid #30363d; background:#21262d; color:#fff; font-weight:600; cursor:pointer; font-size:0.86rem; }
+    .btn-sm:hover:not(:disabled) { border-color:var(--gold); }
     .small { font-size:0.78rem; color:var(--muted); }
+    .brain-pill { display:inline-block; margin-left:6px; padding:2px 8px; border-radius:999px; font-size:0.7rem; font-weight:700; background:#312e81; color:#c7d2fe; vertical-align:middle; }
     .action-list { margin-top:10px; display:grid; gap:8px; }
     .action-btn { width:100%; text-align:left; padding:11px 12px; border-radius:10px; border:1px solid #30363d; background:#0d1117; color:var(--text); cursor:pointer; display:flex; flex-direction:column; gap:5px; }
     .action-btn:hover:not(:disabled) { border-color:var(--gold); }
@@ -39,17 +41,38 @@
     .pill-cal  { background:#1e3a8a; color:#bfdbfe; }
     .pill-task { background:#14532d; color:#bbf7d0; }
     .pill-done { background:#166534; color:#dcfce7; }
-    .archive-list { margin-top:10px; max-height:260px; overflow-y:auto; display:grid; gap:8px; }
-    .archive-item { width:100%; text-align:left; padding:10px 12px; border-radius:9px; border:1px solid #30363d; background:#0d1117; color:var(--text); cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px; }
-    .archive-item:hover { border-color:var(--gold); }
+
+    /* Modals for Settings & Past Episodes */
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.75); display:none; align-items:flex-end; justify-content:center; z-index:100; padding:12px; }
+    .modal-backdrop.open { display:flex; }
+    .modal { width:100%; max-width:580px; max-height:86vh; overflow-y:auto; background:var(--card); border:1px solid #30363d; border-radius:16px; padding:16px; }
+    .modal-hdr { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #30363d; padding-bottom:10px; margin-bottom:14px; }
+    .modal-hdr h2 { margin:0; font-size:1.05rem; }
+    .close-btn { border:1px solid #30363d; background:#21262d; color:#fff; border-radius:8px; padding:6px 11px; font-weight:700; cursor:pointer; }
+    .setting-block { background:#0d1117; border:1px solid #30363d; border-radius:10px; padding:12px; margin-bottom:12px; }
+    .setting-block label { display:block; font-size:0.78rem; color:var(--muted); margin-bottom:5px; }
+    .setting-block input, .setting-block select { width:100%; padding:9px 10px; border-radius:8px; border:1px solid #30363d; background:#161b22; color:var(--text); font-size:0.9rem; }
+    .two-col { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
+    .archive-list { margin-top:10px; display:grid; gap:8px; }
+    .archive-card { padding:10px 12px; border-radius:10px; border:1px solid #30363d; background:#0d1117; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .archive-card.pinned { border-color:#f59e0b; }
+    .archive-play { flex:1; text-align:left; background:none; border:none; color:var(--text); cursor:pointer; padding:0; }
     .archive-title { font-weight:600; font-size:0.88rem; }
-    .archive-meta { font-size:0.74rem; color:var(--muted); margin-top:2px; }
+    .archive-meta { font-size:0.74rem; color:var(--muted); margin-top:3px; }
+    .icon-btn { border:1px solid #30363d; background:#161b22; color:#fff; border-radius:8px; padding:7px 9px; cursor:pointer; font-size:0.85rem; }
+    .icon-btn.active { border-color:#f59e0b; color:#f59e0b; background:#272112; }
   </style>
 </head>
 <body>
   <div class="hdr">
     <h1>77.7 THE BULLER BROADCAST</h1>
-    <div class="badge" id="defconBadge">V2.7 STUDIO • CHURCH + 1-TAP TASKS</div>
+    <div class="badge" id="defconBadge">V2.8 STUDIO • BRAIN SWITCH + DRAWERS</div>
+    <span class="brain-pill" id="brainIndicator">Brain: Sheet Default</span>
+  </div>
+
+  <div class="top-nav">
+    <button class="nav-btn" onclick="openArchiveModal()">📂 Past Episodes</button>
+    <button class="nav-btn" onclick="openSettingsModal()">⚙ Settings</button>
   </div>
 
   <div class="grid">
@@ -68,30 +91,12 @@
   </div>
 
   <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <strong style="font-size:0.88rem">ElevenLabs Per-Episode Counts (Smart Auto-Duration)</strong>
-      <span class="small">Blank = Sheet default</span>
-    </div>
-    <div class="sfx-row">
-      <div>
-        <label for="sfxCount">Max New SFX Count</label>
-        <input id="sfxCount" type="number" min="0" max="20" placeholder="Sheet default (6)" onchange="savePrefs()" />
-      </div>
-      <div>
-        <label for="musicCount">Max New Music Count</label>
-        <input id="musicCount" type="number" min="0" max="10" placeholder="Sheet default (2)" onchange="savePrefs()" />
-      </div>
-    </div>
-  </div>
-
-  <div class="card">
     <div class="status" id="statusText">Tap any mode — elevator music, rotating hot-mic vault &amp; spoken % updates run hands-free while loading.</div>
     <div class="chatter-banner" id="chatterText"></div>
     <audio id="player" controls playsinline></audio>
     <audio id="chatterPlayer" playsinline style="display:none"></audio>
     <div class="actions-row">
       <button class="btn-sm" id="dlBtn" disabled onclick="downloadEpisode()">⬇ Download Broadcast</button>
-      <button class="btn-sm" onclick="setSecret()">🔑 Passphrase</button>
     </div>
   </div>
 
@@ -103,13 +108,78 @@
     <div class="action-list" id="actionsList"></div>
   </div>
 
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <strong style="font-size:0.92rem">Previous Episodes (Drive Archive)</strong>
-      <button class="btn-sm" style="flex:0;padding:5px 10px;font-size:0.78rem" onclick="refreshArchives()">↻ Refresh</button>
+  <!-- SETTINGS MODAL -->
+  <div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this) closeModal('settingsModal')">
+    <div class="modal">
+      <div class="modal-hdr">
+        <h2>⚙ Show Settings</h2>
+        <button class="close-btn" onclick="closeModal('settingsModal')">Done</button>
+      </div>
+
+      <div class="setting-block">
+        <strong style="font-size:0.9rem">🧠 Scriptwriter Brain Upgrade</strong>
+        <div class="small" style="margin:4px 0 8px">Switch between fast budget writing (~$0.03/ep) and Gemini 4 Neon (~$0.23/ep) for sharper banter, tighter rule-following, and deeper theology.</div>
+        <select id="brainSelect" onchange="savePrefs()">
+          <option value="sheet">Use Show Config Sheet Default</option>
+          <option value="lite">Standard — Gemini 3.5 Flash-Lite (Budget)</option>
+          <option value="neon">Brain Upgrade — Gemini 4 Neon (Flagship)</option>
+        </select>
+      </div>
+
+      <div class="setting-block">
+        <strong style="font-size:0.9rem">🎵 ElevenLabs Per-Episode Counts</strong>
+        <div class="small" style="margin-top:3px">Leave blank to use Show Config Sheet defaults.</div>
+        <div class="two-col">
+          <div>
+            <label for="sfxCount">Max New SFX Count</label>
+            <input id="sfxCount" type="number" min="0" max="20" placeholder="Sheet default (6)" onchange="savePrefs()" />
+          </div>
+          <div>
+            <label for="musicCount">Max New Music Count</label>
+            <input id="musicCount" type="number" min="0" max="10" placeholder="Sheet default (2)" onchange="savePrefs()" />
+          </div>
+        </div>
+      </div>
+
+      <div class="setting-block">
+        <strong style="font-size:0.9rem">🗂 Past Episodes Auto-Cleanup</strong>
+        <div class="small" style="margin:4px 0 8px">Auto-trashes unpinned archived episodes older than this many days after each new save. Put <strong>0</strong> to keep forever; leave blank for Sheet default (30 days).</div>
+        <div class="two-col">
+          <div>
+            <label for="retentionDays">Keep Unpinned (Days)</label>
+            <input id="retentionDays" type="number" min="0" max="3650" placeholder="Sheet default (30)" onchange="savePrefs()" />
+          </div>
+          <div style="display:flex;align-items:flex-end">
+            <button class="btn-sm" style="width:100%" onclick="runManualPrune()">🧹 Clean Old Now</button>
+          </div>
+        </div>
+        <div class="small" id="pruneStatus" style="margin-top:6px;color:#93c5fd"></div>
+      </div>
+
+      <div class="setting-block" style="margin-bottom:0">
+        <strong style="font-size:0.9rem">🔑 Studio Security</strong>
+        <div class="actions-row">
+          <button class="btn-sm" onclick="setSecret()">Update App Passphrase</button>
+        </div>
+      </div>
     </div>
-    <div class="archive-list" id="archiveList">
-      <div class="small">Tap Refresh (or set passphrase) to load past broadcasts.</div>
+  </div>
+
+  <!-- PAST EPISODES MODAL -->
+  <div class="modal-backdrop" id="archiveModal" onclick="if(event.target===this) closeModal('archiveModal')">
+    <div class="modal">
+      <div class="modal-hdr">
+        <h2>📂 Past Episodes</h2>
+        <div style="display:flex;gap:8px">
+          <button class="close-btn" onclick="refreshArchives()">↻ Refresh</button>
+          <button class="close-btn" onclick="closeModal('archiveModal')">Close</button>
+        </div>
+      </div>
+      <div class="small" id="archiveSummary">Loading archive info...</div>
+      <div class="small" style="margin-top:3px">Tap an episode to play. Tap ★ to pin keepers so auto-cleanup never removes them.</div>
+      <div class="archive-list" id="archiveList">
+        <div class="small">Tap Refresh (or set passphrase in Settings) to load past broadcasts.</div>
+      </div>
     </div>
   </div>
 
@@ -123,25 +193,56 @@ let currentEpisodeTitle = '77.7_Buller_Broadcast';
 let holdSessionActive = false;
 let holdSessionId = 0;
 
-// Shared live hold-room state for spoken % milestones & growing hot-mic vault
 let currentBuildPct = 0;
 let lastSpokenMilestone = 0;
-let progressClipBlobs = {};   // { 10: Blob, 20: Blob, ... }
-let priorityVoiceQueue = [];  // Spoken % updates cut to front cleanly
-let regularVoiceQueue = [];   // Mix of freshly generated + cached vault clips
+let progressClipBlobs = {};
+let priorityVoiceQueue = [];
+let regularVoiceQueue = [];
 
-// --- Preferences ---
+// --- Modals & Preferences ---
+function openSettingsModal() { document.getElementById('settingsModal').classList.add('open'); }
+function openArchiveModal() {
+  document.getElementById('archiveModal').classList.add('open');
+  refreshArchives();
+}
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function updateBrainBadge() {
+  const val = document.getElementById('brainSelect').value;
+  const el = document.getElementById('brainIndicator');
+  if (val === 'neon') {
+    el.textContent = '🧠 Brain: Gemini 4 Neon';
+    el.style.background = '#4c1d95';
+    el.style.color = '#e9d5ff';
+  } else if (val === 'lite') {
+    el.textContent = 'Brain: 3.5 Flash-Lite';
+    el.style.background = '#1f2937';
+    el.style.color = '#d1d5db';
+  } else {
+    el.textContent = 'Brain: Sheet Default';
+    el.style.background = '#1e293b';
+    el.style.color = '#93c5fd';
+  }
+}
+
 (function loadPrefs() {
   const sfx = localStorage.getItem('BULLER_SFX_COUNT');
   const mus = localStorage.getItem('BULLER_MUSIC_COUNT');
+  const brain = localStorage.getItem('BULLER_BRAIN_MODE') || 'sheet';
+  const ret = localStorage.getItem('BULLER_RETENTION_DAYS');
   if (sfx !== null) document.getElementById('sfxCount').value = sfx;
   if (mus !== null) document.getElementById('musicCount').value = mus;
-  if (localStorage.getItem('BULLER_SECRET')) refreshArchives();
+  if (ret !== null) document.getElementById('retentionDays').value = ret;
+  document.getElementById('brainSelect').value = brain;
+  updateBrainBadge();
 })();
 
 function savePrefs() {
   localStorage.setItem('BULLER_SFX_COUNT', document.getElementById('sfxCount').value.trim());
   localStorage.setItem('BULLER_MUSIC_COUNT', document.getElementById('musicCount').value.trim());
+  localStorage.setItem('BULLER_BRAIN_MODE', document.getElementById('brainSelect').value);
+  localStorage.setItem('BULLER_RETENTION_DAYS', document.getElementById('retentionDays').value.trim());
+  updateBrainBadge();
 }
 
 function getBudgetOverrides() {
@@ -151,6 +252,11 @@ function getBudgetOverrides() {
   if (c !== '') out.maxNewSfxCount = Number(c);
   if (m !== '') out.maxNewMusicCount = Number(m);
   return Object.keys(out).length ? out : null;
+}
+
+function getRetentionOverride() {
+  const r = document.getElementById('retentionDays').value.trim();
+  return r === '' ? null : Number(r);
 }
 
 function getSecret() {
@@ -163,10 +269,7 @@ function getSecret() {
 }
 function setSecret() {
   const s = prompt('Update APP_SECRET passphrase:', localStorage.getItem('BULLER_SECRET') || '');
-  if (s !== null) {
-    localStorage.setItem('BULLER_SECRET', s);
-    refreshArchives();
-  }
+  if (s !== null) localStorage.setItem('BULLER_SECRET', s);
 }
 function setStatus(msg) { document.getElementById('statusText').textContent = msg; }
 function setChatterStatus(msg) { document.getElementById('chatterText').textContent = msg; }
@@ -181,7 +284,6 @@ function updateBuildProgress(pct, label) {
     lastSpokenMilestone = bucket;
     const blob = progressClipBlobs[String(bucket)];
     if (blob && holdSessionActive) {
-      // Keep only the most recent pending % announcement so it never lags behind
       priorityVoiceQueue = [{ speaker: `Progress Check (${bucket}%)`, blob }];
     }
   }
@@ -209,7 +311,7 @@ async function apiPost(payload, retries = 2) {
   throw lastErr;
 }
 
-// --- IndexedDB Cache for Instant ElevenLabs Elevator Music ---
+// --- IndexedDB Cache for Instant Elevator Music ---
 function openAudioCacheDb() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open('BullerAudioCacheV1', 1);
@@ -297,7 +399,7 @@ function setupMediaSession(title, artist) {
   navigator.mediaSession.setActionHandler('seekforward', () => { player.currentTime = Math.min(player.duration || 0, player.currentTime + 15); });
 }
 
-// --- Clickable Numbered Follow-Up Actions (Clear Destination Before Tap) ---
+// --- Clickable 1-Tap Follow-Up Actions ---
 function normalizeFollowUp(raw) {
   if (raw && typeof raw === 'object') {
     return {
@@ -387,12 +489,7 @@ function renderFollowUpActions(actions) {
   document.getElementById('actionsCard').style.display = items.length ? 'block' : 'none';
 }
 
-/**
- * Dual-Audio Hold Room (V2.7):
- * Channel 1 (player): Loops ElevenLabs elevator music softly.
- * Channel 2 (chatterPlayer): Rotates Drive-cached Hot-Mic Vault clips + 3 brand-new
- * generated hot-mic clips + hands-free spoken ~10% progress check-ins!
- */
+// --- Dual-Audio Hold Room (Elevator Music + Growing Hot-Mic Vault + % Updates) ---
 async function startElevatorAndHotMicVault(mode, sessionId) {
   const player = document.getElementById('player');
   const chatter = document.getElementById('chatterPlayer');
@@ -403,7 +500,6 @@ async function startElevatorAndHotMicVault(mode, sessionId) {
   priorityVoiceQueue = [];
   regularVoiceQueue = [];
 
-  // 1. Upgrade Channel 1 to ElevenLabs Elevator Music if not cached yet
   (async () => {
     let elevBlob = await getCachedBlob('elevator_music_v26');
     if (!elevBlob) {
@@ -420,7 +516,6 @@ async function startElevatorAndHotMicVault(mode, sessionId) {
     await player.play().catch(() => {});
   })();
 
-  // 2. Load shuffled cached vault clips + spoken % clips IMMEDIATELY (zero TTS wait!)
   (async () => {
     try {
       const vault = await apiPost({ action: 'getHotMicVault' }, 1);
@@ -439,13 +534,11 @@ async function startElevatorAndHotMicVault(mode, sessionId) {
     } catch (e) {}
   })();
 
-  // 3. Concurrently generate 3 BRAND-NEW hot-mic clips & splice them into the live queue!
   (async () => {
     try {
       const fresh = await apiPost({ action: 'generateFreshHotMicBatch', mode }, 1);
       if (!holdSessionActive || holdSessionId !== sessionId) return;
       (fresh.freshClips || []).forEach(c => {
-        // Splice fresh new clips near the front so you always hear new ones mixed with classics
         regularVoiceQueue.splice(Math.min(1, regularVoiceQueue.length), 0, {
           speaker: `NEW • ${c.speaker || 'Backstage Hot Mic'}`,
           blob: b64ToBlob(c.base64, c.mime || 'audio/wav')
@@ -454,13 +547,11 @@ async function startElevatorAndHotMicVault(mode, sessionId) {
     } catch (e) {}
   })();
 
-  // 4. Playback consumer loop: ducks elevator music smoothly for every voice & % milestone
   const playedHistory = [];
   while (holdSessionActive && holdSessionId === sessionId) {
     let nextItem = priorityVoiceQueue.shift() || regularVoiceQueue.shift();
 
     if (!nextItem && playedHistory.length) {
-      // Only recycle after exhausting all fresh + vault clips for this session
       const reshuffled = playedHistory.splice(0, playedHistory.length);
       for (let i = reshuffled.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -480,7 +571,7 @@ async function startElevatorAndHotMicVault(mode, sessionId) {
     if (!holdSessionActive || holdSessionId !== sessionId) break;
 
     setChatterStatus(`🎙 ${nextItem.speaker}...`);
-    player.volume = 0.16; // Duck elevator music smoothly under backstage voice
+    player.volume = 0.16;
     const clipUrl = URL.createObjectURL(nextItem.blob);
     await new Promise(resolve => {
       chatter.onended = resolve;
@@ -492,7 +583,7 @@ async function startElevatorAndHotMicVault(mode, sessionId) {
     URL.revokeObjectURL(clipUrl);
 
     if (!holdSessionActive || holdSessionId !== sessionId) break;
-    player.volume = 0.55; // Swell elevator music back up
+    player.volume = 0.55;
     setChatterStatus(`♫ Elevator Hold Music (${currentBuildPct}% loaded)...`);
     await sleep(3400 + Math.random() * 2400);
   }
@@ -521,7 +612,6 @@ async function launchBroadcast(mode) {
   holdSessionActive = true;
 
   try {
-    // 1. Unlock BOTH audio channels immediately on tap (works with screen locked!)
     const cachedElevator = await getCachedBlob('elevator_music_v26');
     player.loop = true;
     player.volume = 0.55;
@@ -533,7 +623,6 @@ async function launchBroadcast(mode) {
 
     setupMediaSession('Studio Hold — Getting On Air...', '77.7 The Buller Broadcast');
     setChatterStatus('♫ Elevator Hold Music • Opening Hot-Mic Vault...');
-
     startElevatorAndHotMicVault(mode, mySession);
 
     let gps = null;
@@ -542,15 +631,25 @@ async function launchBroadcast(mode) {
       gps = await getGpsOptional();
     }
 
-    // 2. Generate full V2.7 script
+    const brainUpgrade = document.getElementById('brainSelect').value || 'sheet';
     updateBuildProgress(10, 'Scanning all desks, Church Update, road feeds & writing script');
-    const ep = await apiPost({ action: 'generateScript', mode, gps, budgetOverrides: getBudgetOverrides() });
+    const ep = await apiPost({
+      action: 'generateScript',
+      mode,
+      gps,
+      brainUpgrade,
+      budgetOverrides: getBudgetOverrides()
+    });
 
     currentEpisodeTitle = ep.episodeTitle || '77.7 The Buller Broadcast';
     document.getElementById('defconBadge').textContent = ep.defcon?.level || 'BROADCAST LIVE';
+    if (ep.scriptModel) {
+      document.getElementById('brainIndicator').textContent = ep.scriptModel.includes('neon')
+        ? '🧠 Wrote w/ Gemini 4 Neon'
+        : 'Wrote w/ 3.5 Flash-Lite';
+    }
     renderFollowUpActions(ep.followUpActions || []);
 
-    // 3. Fetch permanent music/SFX + bespoke episode SFX + rotating musical transitions
     const introFile = ep.introMusic || '18_intro_theme_music.mp3';
     const outroFile = ep.outroMusic || '19_outro_theme_music.mp3';
     const neededSfx = [introFile, outroFile];
@@ -571,7 +670,6 @@ async function launchBroadcast(mode) {
       budget: ep.budget || null
     });
 
-    // 4. Synthesize expressive Gemini 3.8 studio voices (maps 35% -> 85%)
     const voiceClips = [];
     const batchSize = 5;
     const totalLines = Math.max(1, ep.lines.length);
@@ -584,7 +682,6 @@ async function launchBroadcast(mode) {
       voiceClips.push(...res.clips);
     }
 
-    // 5. 44.1 kHz Studio Mastering + MP3 Encoding (85% -> 98%)
     updateBuildProgress(88, 'Mastering 44.1 kHz stereo broadcast mix');
     const masteredBuffer = await masterEpisodeAudioBuffer(ep.lines, voiceClips, sfxResp.sfx || {}, introFile, outroFile);
 
@@ -595,7 +692,6 @@ async function launchBroadcast(mode) {
     currentBlobExt = finalBlob ? 'mp3' : 'wav';
     if (!finalBlob) finalBlob = encodeWavStereo(masteredBuffer);
 
-    // 6. Stop Hold Room & Roll Live Broadcast!
     stopHoldRoom();
 
     if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
@@ -614,10 +710,10 @@ async function launchBroadcast(mode) {
     const extraStr = extras.length ? ` (${extras.join(', ')})` : '';
     setStatus(`Now Playing: ${currentEpisodeTitle}${extraStr}`);
 
-    // 7. Auto-save to Google Drive Archive in background
     uploadEpisodeToArchive(finalBlob, currentBlobExt, {
       episodeTitle: currentEpisodeTitle,
       mode: mode,
+      scriptModel: ep.scriptModel || '',
       defcon: ep.defcon?.level || '',
       panicScenario: ep.panicScenario || '',
       followUpActions: ep.followUpActions || []
@@ -631,7 +727,7 @@ async function launchBroadcast(mode) {
   }
 }
 
-// --- Chunked Private Drive Archive Upload & Playback ---
+// --- Chunked Private Drive Archive Upload, Pinning, Cleanup & Playback ---
 async function uploadEpisodeToArchive(blob, ext, meta) {
   try {
     setChatterStatus('☁ Saving episode to Drive Archive...');
@@ -644,54 +740,114 @@ async function uploadEpisodeToArchive(blob, ext, meta) {
 
     const init = await apiPost({ action: 'initArchiveUpload', filename, mimeType, totalBytes, metadata: meta });
     const chunkSize = 2 * 1024 * 1024;
+    let lastRes = null;
     for (let start = 0; start < totalBytes; start += chunkSize) {
       const end = Math.min(totalBytes - 1, start + chunkSize - 1);
       const slice = arr.subarray(start, end + 1);
       const pct = Math.round(((end + 1) / totalBytes) * 100);
       setChatterStatus(`☁ Saving to Drive Archive (${pct}%)...`);
-      await apiPost({
+      lastRes = await apiPost({
         action: 'uploadArchiveChunk',
         uploadUrl: init.uploadUrl,
         base64Chunk: uint8ToBase64(slice),
-        start, end, totalBytes, mimeType
+        start, end, totalBytes, mimeType,
+        retentionDays: getRetentionOverride()
       });
     }
-    setChatterStatus('✓ Saved to Drive Archive.');
-    refreshArchives();
+    const cleaned = (lastRes && lastRes.prunedOldCount) ? ` • Auto-cleaned ${lastRes.prunedOldCount} old` : '';
+    setChatterStatus(`✓ Saved to Past Episodes${cleaned}.`);
   } catch (e) {
     setChatterStatus('Archive save skipped: ' + e.message);
   }
 }
 
+async function runManualPrune() {
+  const st = document.getElementById('pruneStatus');
+  st.textContent = 'Running retention cleanup...';
+  try {
+    const res = await apiPost({ action: 'pruneArchives', retentionDays: getRetentionOverride() });
+    if (res.retentionDays === 0) {
+      st.textContent = 'Retention is set to 0 (Keep Forever) — nothing removed.';
+    } else {
+      st.textContent = `✓ Moved ${res.removedCount} unpinned episode(s) older than ${res.retentionDays} days to Drive Trash.`;
+    }
+  } catch (e) {
+    st.textContent = 'Cleanup failed: ' + e.message;
+  }
+}
+
 async function refreshArchives() {
   const container = document.getElementById('archiveList');
-  if (!localStorage.getItem('BULLER_SECRET')) return;
-  container.innerHTML = '<div class="small">Loading previous episodes...</div>';
+  const summary = document.getElementById('archiveSummary');
+  if (!localStorage.getItem('BULLER_SECRET')) {
+    summary.textContent = 'Set your Passphrase inside Settings first.';
+    return;
+  }
+  container.innerHTML = '<div class="small">Loading past episodes...</div>';
   try {
     const res = await apiPost({ action: 'listArchives' });
     const eps = res.episodes || [];
+    const totalMb = ((res.totalSizeBytes || 0) / (1024 * 1024)).toFixed(1);
+    const retTxt = res.retentionDays > 0 ? `Auto-cleanup: >${res.retentionDays} days (unpinned)` : 'Auto-cleanup: Off';
+    summary.textContent = `${res.totalCount || eps.length} saved • ${totalMb} MB total • ${retTxt}`;
+
     if (!eps.length) {
       container.innerHTML = '<div class="small">No archived episodes yet — your next broadcast will auto-save here!</div>';
       return;
     }
     container.innerHTML = '';
     eps.forEach(ep => {
-      const btn = document.createElement('button');
-      btn.className = 'archive-item';
+      const card = document.createElement('div');
+      card.className = 'archive-card' + (ep.pinned ? ' pinned' : '');
       const mb = (ep.sizeBytes / (1024 * 1024)).toFixed(1);
       const modeLabel = ep.mode === 'drive_home' ? 'Drive-Home' : (ep.mode === 'midday' ? 'Midday' : 'Morning');
-      btn.innerHTML = `
-        <div>
-          <div class="archive-title">${escapeHtml(ep.episodeTitle)}</div>
-          <div class="archive-meta">${escapeHtml(ep.dateLabel)} • ${modeLabel} • ${mb} MB${ep.defcon ? ' • ' + escapeHtml(ep.defcon) : ''}</div>
-        </div>
-        <span style="color:#f59e0b;font-weight:700">▶</span>
+      const brainTag = ep.scriptModel && ep.scriptModel.includes('neon') ? ' • 🧠 Neon' : '';
+
+      const playBtn = document.createElement('button');
+      playBtn.className = 'archive-play';
+      playBtn.innerHTML = `
+        <div class="archive-title">▶ ${escapeHtml(ep.episodeTitle)}</div>
+        <div class="archive-meta">${escapeHtml(ep.dateLabel)} • ${modeLabel} • ${mb} MB${brainTag}</div>
       `;
-      btn.onclick = () => playArchivedEpisode(ep);
-      container.appendChild(btn);
+      playBtn.onclick = () => { closeModal('archiveModal'); playArchivedEpisode(ep); };
+
+      const pinBtn = document.createElement('button');
+      pinBtn.className = 'icon-btn' + (ep.pinned ? ' active' : '');
+      pinBtn.title = ep.pinned ? 'Pinned (protected from auto-cleanup)' : 'Pin to keep forever';
+      pinBtn.textContent = ep.pinned ? '★' : '☆';
+      pinBtn.onclick = async () => {
+        pinBtn.disabled = true;
+        try {
+          const r = await apiPost({ action: 'togglePinArchive', fileId: ep.fileId });
+          ep.pinned = r.pinned;
+          pinBtn.textContent = r.pinned ? '★' : '☆';
+          pinBtn.classList.toggle('active', r.pinned);
+          card.classList.toggle('pinned', r.pinned);
+        } catch (e) {}
+        pinBtn.disabled = false;
+      };
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'icon-btn';
+      delBtn.title = 'Move to Drive Trash';
+      delBtn.textContent = '🗑';
+      delBtn.onclick = async () => {
+        if (!confirm(`Delete "${ep.episodeTitle}" to Google Drive Trash?`)) return;
+        delBtn.disabled = true;
+        try {
+          await apiPost({ action: 'deleteArchive', fileId: ep.fileId });
+          card.remove();
+        } catch (e) { delBtn.disabled = false; }
+      };
+
+      card.appendChild(playBtn);
+      card.appendChild(pinBtn);
+      card.appendChild(delBtn);
+      container.appendChild(card);
     });
   } catch (e) {
-    container.innerHTML = `<div class="small">Could not load archive: ${escapeHtml(e.message)}</div>`;
+    summary.textContent = 'Could not load archive.';
+    container.innerHTML = `<div class="small">${escapeHtml(e.message)}</div>`;
   }
 }
 
