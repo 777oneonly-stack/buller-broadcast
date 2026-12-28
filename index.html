@@ -30,6 +30,7 @@
     .actions-row { display:flex; gap:10px; margin-top:10px; }
     .btn-sm { flex:1; padding:10px; border-radius:8px; border:1px solid #30363d; background:#21262d; color:#fff; font-weight:600; cursor:pointer; font-size:0.86rem; }
     .btn-sm:hover:not(:disabled) { border-color:var(--gold); }
+    .btn-danger { background:#7f1d1d; border-color:#b91c1c; }
     .small { font-size:0.78rem; color:var(--muted); }
     .brain-pill { display:inline-block; margin-left:6px; padding:2px 8px; border-radius:999px; font-size:0.7rem; font-weight:700; background:#312e81; color:#c7d2fe; vertical-align:middle; }
     .action-list { margin-top:10px; display:grid; gap:8px; }
@@ -42,7 +43,7 @@
     .pill-task { background:#14532d; color:#bbf7d0; }
     .pill-done { background:#166534; color:#dcfce7; }
 
-    /* Modals for Settings & Past Episodes */
+    /* Modals */
     .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.75); display:none; align-items:flex-end; justify-content:center; z-index:100; padding:12px; }
     .modal-backdrop.open { display:flex; }
     .modal { width:100%; max-width:580px; max-height:86vh; overflow-y:auto; background:var(--card); border:1px solid #30363d; border-radius:16px; padding:16px; }
@@ -52,6 +53,8 @@
     .setting-block { background:#0d1117; border:1px solid #30363d; border-radius:10px; padding:12px; margin-bottom:12px; }
     .setting-block label { display:block; font-size:0.78rem; color:var(--muted); margin-bottom:5px; }
     .setting-block input, .setting-block select { width:100%; padding:9px 10px; border-radius:8px; border:1px solid #30363d; background:#161b22; color:var(--text); font-size:0.9rem; }
+    .check-row { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:0.8rem; color:var(--muted); }
+    .check-row input { width:auto; margin:0; }
     .two-col { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
     .archive-list { margin-top:10px; display:grid; gap:8px; }
     .archive-card { padding:10px 12px; border-radius:10px; border:1px solid #30363d; background:#0d1117; display:flex; justify-content:space-between; align-items:center; gap:8px; }
@@ -66,7 +69,7 @@
 <body>
   <div class="hdr">
     <h1>77.7 THE BULLER BROADCAST</h1>
-    <div class="badge" id="defconBadge">V2.8 STUDIO • BRAIN SWITCH + DRAWERS</div>
+    <div class="badge" id="defconBadge">V2.9 STUDIO • CLEAN + REUSE-FIRST</div>
     <span class="brain-pill" id="brainIndicator">Brain: Sheet Default</span>
   </div>
 
@@ -91,7 +94,7 @@
   </div>
 
   <div class="card">
-    <div class="status" id="statusText">Tap any mode — elevator music, rotating hot-mic vault &amp; spoken % updates run hands-free while loading.</div>
+    <div class="status" id="statusText">Tap any mode — elevator music, adaptive hot-mic vault &amp; spoken % updates run hands-free while loading.</div>
     <div class="chatter-banner" id="chatterText"></div>
     <audio id="player" controls playsinline></audio>
     <audio id="chatterPlayer" playsinline style="display:none"></audio>
@@ -118,7 +121,7 @@
 
       <div class="setting-block">
         <strong style="font-size:0.9rem">🧠 Scriptwriter Brain Upgrade</strong>
-        <div class="small" style="margin:4px 0 8px">Switch between fast budget writing (~$0.03/ep) and Gemini 4 Neon (~$0.23/ep) for sharper banter, tighter rule-following, and deeper theology.</div>
+        <div class="small" style="margin:4px 0 8px">Switch between fast budget writing (~$0.03/ep) and Gemini 4 Neon (~$0.23/ep) for sharper banter and deeper theology.</div>
         <select id="brainSelect" onchange="savePrefs()">
           <option value="sheet">Use Show Config Sheet Default</option>
           <option value="lite">Standard — Gemini 3.5 Flash-Lite (Budget)</option>
@@ -127,26 +130,31 @@
       </div>
 
       <div class="setting-block">
-        <strong style="font-size:0.9rem">🎵 ElevenLabs Per-Episode Counts</strong>
-        <div class="small" style="margin-top:3px">Leave blank to use Show Config Sheet defaults.</div>
+        <strong style="font-size:0.9rem">🎵 ElevenLabs Per-Episode Caps (Reuse-First)</strong>
+        <div class="small" style="margin-top:3px">Upper limits only — AI reuses existing Drive SFX &amp; music first and only makes new ones when needed.</div>
         <div class="two-col">
           <div>
-            <label for="sfxCount">Max New SFX Count</label>
+            <label for="sfxCount">Max New SFX Cap</label>
             <input id="sfxCount" type="number" min="0" max="20" placeholder="Sheet default (6)" onchange="savePrefs()" />
           </div>
           <div>
-            <label for="musicCount">Max New Music Count</label>
+            <label for="musicCount">Max New Music Cap</label>
             <input id="musicCount" type="number" min="0" max="10" placeholder="Sheet default (2)" onchange="savePrefs()" />
           </div>
         </div>
       </div>
 
       <div class="setting-block">
-        <strong style="font-size:0.9rem">🗂 Past Episodes Auto-Cleanup</strong>
-        <div class="small" style="margin:4px 0 8px">Auto-trashes unpinned archived episodes older than this many days after each new save. Put <strong>0</strong> to keep forever; leave blank for Sheet default (30 days).</div>
+        <strong style="font-size:0.9rem">🗂 Past Episodes Cleanup (&gt;30 Days)</strong>
+        <div class="small" style="margin:4px 0 8px">Choose Auto-delete on upload or Manual-only cleanup. Pinned ★ episodes are always protected.</div>
+        <label for="cleanupMode">Cleanup Mode</label>
+        <select id="cleanupMode" onchange="savePrefs()">
+          <option value="auto">Auto-delete unpinned episodes older than cutoff after upload</option>
+          <option value="manual">Manual only (never auto-delete; use Clean Old Now button)</option>
+        </select>
         <div class="two-col">
           <div>
-            <label for="retentionDays">Keep Unpinned (Days)</label>
+            <label for="retentionDays">Cutoff Age (Days, 0 = Keep All)</label>
             <input id="retentionDays" type="number" min="0" max="3650" placeholder="Sheet default (30)" onchange="savePrefs()" />
           </div>
           <div style="display:flex;align-items:flex-end">
@@ -154,6 +162,29 @@
           </div>
         </div>
         <div class="small" id="pruneStatus" style="margin-top:6px;color:#93c5fd"></div>
+      </div>
+
+      <div class="setting-block">
+        <strong style="font-size:0.9rem">📆 Purge Episodes Between Dates</strong>
+        <div class="small" style="margin-top:3px">Move archived broadcasts created between two dates (inclusive) to Google Drive Trash.</div>
+        <div class="two-col">
+          <div>
+            <label for="purgeStart">From Date</label>
+            <input id="purgeStart" type="date" />
+          </div>
+          <div>
+            <label for="purgeEnd">To Date</label>
+            <input id="purgeEnd" type="date" />
+          </div>
+        </div>
+        <label class="check-row">
+          <input type="checkbox" id="purgeIncludePinned" />
+          Also include pinned ★ episodes in this date range
+        </label>
+        <div class="actions-row">
+          <button class="btn-sm btn-danger" onclick="runDateRangePurge()">🗑 Purge Date Range</button>
+        </div>
+        <div class="small" id="datePurgeStatus" style="margin-top:6px;color:#fca5a5"></div>
       </div>
 
       <div class="setting-block" style="margin-bottom:0">
@@ -176,7 +207,7 @@
         </div>
       </div>
       <div class="small" id="archiveSummary">Loading archive info...</div>
-      <div class="small" style="margin-top:3px">Tap an episode to play. Tap ★ to pin keepers so auto-cleanup never removes them.</div>
+      <div class="small" style="margin-top:3px">Tap an episode to play. Tap ★ to pin keepers so cleanup never removes them.</div>
       <div class="archive-list" id="archiveList">
         <div class="small">Tap Refresh (or set passphrase in Settings) to load past broadcasts.</div>
       </div>
@@ -230,10 +261,12 @@ function updateBrainBadge() {
   const mus = localStorage.getItem('BULLER_MUSIC_COUNT');
   const brain = localStorage.getItem('BULLER_BRAIN_MODE') || 'sheet';
   const ret = localStorage.getItem('BULLER_RETENTION_DAYS');
+  const cmode = localStorage.getItem('BULLER_CLEANUP_MODE') || 'auto';
   if (sfx !== null) document.getElementById('sfxCount').value = sfx;
   if (mus !== null) document.getElementById('musicCount').value = mus;
   if (ret !== null) document.getElementById('retentionDays').value = ret;
   document.getElementById('brainSelect').value = brain;
+  document.getElementById('cleanupMode').value = cmode;
   updateBrainBadge();
 })();
 
@@ -242,6 +275,7 @@ function savePrefs() {
   localStorage.setItem('BULLER_MUSIC_COUNT', document.getElementById('musicCount').value.trim());
   localStorage.setItem('BULLER_BRAIN_MODE', document.getElementById('brainSelect').value);
   localStorage.setItem('BULLER_RETENTION_DAYS', document.getElementById('retentionDays').value.trim());
+  localStorage.setItem('BULLER_CLEANUP_MODE', document.getElementById('cleanupMode').value);
   updateBrainBadge();
 }
 
@@ -257,6 +291,10 @@ function getBudgetOverrides() {
 function getRetentionOverride() {
   const r = document.getElementById('retentionDays').value.trim();
   return r === '' ? null : Number(r);
+}
+
+function isAutoCleanupEnabled() {
+  return document.getElementById('cleanupMode').value !== 'manual';
 }
 
 function getSecret() {
@@ -489,7 +527,7 @@ function renderFollowUpActions(actions) {
   document.getElementById('actionsCard').style.display = items.length ? 'block' : 'none';
 }
 
-// --- Dual-Audio Hold Room (Elevator Music + Growing Hot-Mic Vault + % Updates) ---
+// --- Dual-Audio Hold Room (Adaptive Hot-Mic Vault: Majority New Until 40 Clips) ---
 async function startElevatorAndHotMicVault(mode, sessionId) {
   const player = document.getElementById('player');
   const chatter = document.getElementById('chatterPlayer');
@@ -516,11 +554,14 @@ async function startElevatorAndHotMicVault(mode, sessionId) {
     await player.play().catch(() => {});
   })();
 
+  // Load vault first -> determines exact adaptive freshNeeded count (5 while <40, 0-1 once >=40)
   (async () => {
+    let freshNeeded = 5;
     try {
       const vault = await apiPost({ action: 'getHotMicVault' }, 1);
       if (!holdSessionActive || holdSessionId !== sessionId) return;
 
+      freshNeeded = Number(vault.freshNeeded || 0);
       Object.entries(vault.progressClips || {}).forEach(([pct, clip]) => {
         progressClipBlobs[pct] = b64ToBlob(clip.base64, clip.mime || 'audio/wav');
       });
@@ -532,19 +573,19 @@ async function startElevatorAndHotMicVault(mode, sessionId) {
         });
       });
     } catch (e) {}
-  })();
 
-  (async () => {
-    try {
-      const fresh = await apiPost({ action: 'generateFreshHotMicBatch', mode }, 1);
-      if (!holdSessionActive || holdSessionId !== sessionId) return;
-      (fresh.freshClips || []).forEach(c => {
-        regularVoiceQueue.splice(Math.min(1, regularVoiceQueue.length), 0, {
-          speaker: `NEW • ${c.speaker || 'Backstage Hot Mic'}`,
-          blob: b64ToBlob(c.base64, c.mime || 'audio/wav')
+    if (freshNeeded > 0 && holdSessionActive && holdSessionId === sessionId) {
+      try {
+        const fresh = await apiPost({ action: 'generateFreshHotMicBatch', mode, count: freshNeeded }, 1);
+        if (!holdSessionActive || holdSessionId !== sessionId) return;
+        (fresh.freshClips || []).forEach((c, idx) => {
+          regularVoiceQueue.splice(Math.min(idx + 1, regularVoiceQueue.length), 0, {
+            speaker: `NEW • ${c.speaker || 'Backstage Hot Mic'}`,
+            blob: b64ToBlob(c.base64, c.mime || 'audio/wav')
+          });
         });
-      });
-    } catch (e) {}
+      } catch (e) {}
+    }
   })();
 
   const playedHistory = [];
@@ -622,7 +663,7 @@ async function launchBroadcast(mode) {
     chatter.play().catch(() => {});
 
     setupMediaSession('Studio Hold — Getting On Air...', '77.7 The Buller Broadcast');
-    setChatterStatus('♫ Elevator Hold Music • Opening Hot-Mic Vault...');
+    setChatterStatus('♫ Elevator Hold Music • Opening Adaptive Hot-Mic Vault...');
     startElevatorAndHotMicVault(mode, mySession);
 
     let gps = null;
@@ -632,7 +673,7 @@ async function launchBroadcast(mode) {
     }
 
     const brainUpgrade = document.getElementById('brainSelect').value || 'sheet';
-    updateBuildProgress(10, 'Scanning all desks, Church Update, road feeds & writing script');
+    updateBuildProgress(10, 'Scanning desks, Drive audio library & writing clean script');
     const ep = await apiPost({
       action: 'generateScript',
       mode,
@@ -660,7 +701,7 @@ async function launchBroadcast(mode) {
 
     const newSfxN = (ep.customEpisodeSfx || []).length;
     const newMusN = (ep.customEpisodeMusic || []).length;
-    updateBuildProgress(24, `Loading studio audio (+${newSfxN} SFX, +${newMusN} music)`);
+    updateBuildProgress(24, `Loading Drive audio (+${newSfxN} new SFX, +${newMusN} new music)`);
 
     const sfxResp = await apiPost({
       action: 'getSfxMap',
@@ -705,9 +746,9 @@ async function launchBroadcast(mode) {
 
     document.getElementById('dlBtn').disabled = false;
     const extras = [];
-    if (sfxResp.generatedCustomSfx) extras.push(`+${sfxResp.generatedCustomSfx} SFX`);
-    if (sfxResp.generatedCustomMusic) extras.push(`+${sfxResp.generatedCustomMusic} music`);
-    const extraStr = extras.length ? ` (${extras.join(', ')})` : '';
+    if (sfxResp.generatedCustomSfx) extras.push(`+${sfxResp.generatedCustomSfx} new SFX`);
+    if (sfxResp.generatedCustomMusic) extras.push(`+${sfxResp.generatedCustomMusic} new music`);
+    const extraStr = extras.length ? ` (${extras.join(', ')})` : ' (100% Drive Reuse)';
     setStatus(`Now Playing: ${currentEpisodeTitle}${extraStr}`);
 
     uploadEpisodeToArchive(finalBlob, currentBlobExt, {
@@ -727,7 +768,7 @@ async function launchBroadcast(mode) {
   }
 }
 
-// --- Chunked Private Drive Archive Upload, Pinning, Cleanup & Playback ---
+// --- Chunked Private Drive Archive Upload, Pinning, Cleanup & Date-Range Purge ---
 async function uploadEpisodeToArchive(blob, ext, meta) {
   try {
     setChatterStatus('☁ Saving episode to Drive Archive...');
@@ -751,7 +792,8 @@ async function uploadEpisodeToArchive(blob, ext, meta) {
         uploadUrl: init.uploadUrl,
         base64Chunk: uint8ToBase64(slice),
         start, end, totalBytes, mimeType,
-        retentionDays: getRetentionOverride()
+        retentionDays: getRetentionOverride(),
+        autoCleanup: isAutoCleanupEnabled()
       });
     }
     const cleaned = (lastRes && lastRes.prunedOldCount) ? ` • Auto-cleaned ${lastRes.prunedOldCount} old` : '';
@@ -767,12 +809,50 @@ async function runManualPrune() {
   try {
     const res = await apiPost({ action: 'pruneArchives', retentionDays: getRetentionOverride() });
     if (res.retentionDays === 0) {
-      st.textContent = 'Retention is set to 0 (Keep Forever) — nothing removed.';
+      st.textContent = 'Cutoff is set to 0 (Keep All) — nothing removed.';
     } else {
       st.textContent = `✓ Moved ${res.removedCount} unpinned episode(s) older than ${res.retentionDays} days to Drive Trash.`;
     }
   } catch (e) {
     st.textContent = 'Cleanup failed: ' + e.message;
+  }
+}
+
+async function runDateRangePurge() {
+  const startDate = document.getElementById('purgeStart').value;
+  const endDate = document.getElementById('purgeEnd').value;
+  const includePinned = document.getElementById('purgeIncludePinned').checked;
+  const st = document.getElementById('datePurgeStatus');
+
+  if (!startDate || !endDate) {
+    st.textContent = 'Select both a From Date and To Date first.';
+    return;
+  }
+  if (startDate > endDate) {
+    st.textContent = 'From Date must be on or before To Date.';
+    return;
+  }
+
+  st.textContent = 'Checking matching episodes...';
+  try {
+    const preview = await apiPost({ action: 'purgeArchivesByDate', startDate, endDate, includePinned, dryRun: true });
+    if (!preview.matchedCount) {
+      const skipMsg = preview.skippedPinnedCount ? ` (${preview.skippedPinnedCount} pinned episode(s) skipped)` : '';
+      st.textContent = `No matching episodes found between ${startDate} and ${endDate}${skipMsg}.`;
+      return;
+    }
+
+    const skipNote = preview.skippedPinnedCount ? `\n(${preview.skippedPinnedCount} pinned ★ episode(s) will stay protected.)` : '';
+    if (!confirm(`Move ${preview.matchedCount} episode(s) from ${startDate} to ${endDate} to Google Drive Trash?${skipNote}`)) {
+      st.textContent = 'Date-range purge cancelled.';
+      return;
+    }
+
+    st.textContent = `Purging ${preview.matchedCount} episode(s)...`;
+    const res = await apiPost({ action: 'purgeArchivesByDate', startDate, endDate, includePinned, dryRun: false });
+    st.textContent = `✓ Moved ${res.removedCount} episode(s) (${startDate} to ${endDate}) to Drive Trash.`;
+  } catch (e) {
+    st.textContent = 'Purge error: ' + e.message;
   }
 }
 
@@ -788,8 +868,10 @@ async function refreshArchives() {
     const res = await apiPost({ action: 'listArchives' });
     const eps = res.episodes || [];
     const totalMb = ((res.totalSizeBytes || 0) / (1024 * 1024)).toFixed(1);
-    const retTxt = res.retentionDays > 0 ? `Auto-cleanup: >${res.retentionDays} days (unpinned)` : 'Auto-cleanup: Off';
-    summary.textContent = `${res.totalCount || eps.length} saved • ${totalMb} MB total • ${retTxt}`;
+    const modeTxt = isAutoCleanupEnabled()
+      ? (res.retentionDays > 0 ? `Auto >${res.retentionDays}d` : 'Auto Off')
+      : 'Manual Cleanup';
+    summary.textContent = `${res.totalCount || eps.length} saved • ${totalMb} MB total • ${modeTxt}`;
 
     if (!eps.length) {
       container.innerHTML = '<div class="small">No archived episodes yet — your next broadcast will auto-save here!</div>';
@@ -813,7 +895,7 @@ async function refreshArchives() {
 
       const pinBtn = document.createElement('button');
       pinBtn.className = 'icon-btn' + (ep.pinned ? ' active' : '');
-      pinBtn.title = ep.pinned ? 'Pinned (protected from auto-cleanup)' : 'Pin to keep forever';
+      pinBtn.title = ep.pinned ? 'Pinned (protected from cleanup)' : 'Pin to keep forever';
       pinBtn.textContent = ep.pinned ? '★' : '☆';
       pinBtn.onclick = async () => {
         pinBtn.disabled = true;
